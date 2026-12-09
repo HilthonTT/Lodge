@@ -1,5 +1,6 @@
 using Lodge.Application.Abstractions.Cryptography;
 using Lodge.Application.Abstractions.Messaging;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
 
@@ -10,7 +11,8 @@ internal sealed class ResetPasswordCommandHandler(
     IUserTokenRepository userTokenRepository,
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
-    IDateTimeProvider dateTimeProvider) : ICommandHandler<ResetPasswordCommand>
+    IDateTimeProvider dateTimeProvider,
+    ISessionService sessionService) : ICommandHandler<ResetPasswordCommand>
 {
     public async Task<Result> Handle(ResetPasswordCommand request, CancellationToken cancellationToken)
     {
@@ -53,6 +55,9 @@ internal sealed class ResetPasswordCommandHandler(
         {
             outstanding.Consume(utcNow);
         }
+
+        // Whoever knew the old password is signed out everywhere.
+        await sessionService.RevokeAllAsync(user.Id, exceptSessionId: null, cancellationToken);
 
         return Result.Success();
     }

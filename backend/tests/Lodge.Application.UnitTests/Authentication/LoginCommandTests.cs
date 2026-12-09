@@ -1,5 +1,6 @@
 using Lodge.Application.Abstractions.Authentication;
 using Lodge.Application.Authentication.Login;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Contracts.Authentication;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
@@ -13,16 +14,19 @@ public class LoginCommandTests
 
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IPasswordHashChecker _passwordHashChecker = Substitute.For<IPasswordHashChecker>();
+    private static readonly TokenResponse Tokens = new("access-token", "refresh-token", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
     private readonly IJwtProvider _jwtProvider = Substitute.For<IJwtProvider>();
+    private readonly ISessionService _sessionService = Substitute.For<ISessionService>();
     private readonly LoginCommandHandler _handler;
 
     public LoginCommandTests()
     {
         _passwordHashChecker.HashesMatch("hash", Password).Returns(true);
-        _jwtProvider.Create(Arg.Any<User>()).Returns("access-token");
+        _sessionService.Start(Arg.Any<User>()).Returns(Tokens);
         _jwtProvider.CreateTwoFactorChallenge(Arg.Any<User>()).Returns("challenge-token");
 
-        _handler = new LoginCommandHandler(_userRepository, _passwordHashChecker, _jwtProvider);
+        _handler = new LoginCommandHandler(_userRepository, _passwordHashChecker, _jwtProvider, _sessionService);
     }
 
     [Fact]
@@ -33,7 +37,7 @@ public class LoginCommandTests
 
         Result<LoginResponse> result = await _handler.Handle(new LoginCommand(user.Email.Value, Password), default);
 
-        result.Value.Should().Be(new LoginResponse("access-token", false, null));
+        result.Value.Should().Be(new LoginResponse("access-token", "refresh-token", Tokens.ExpiresOnUtc, false, null));
     }
 
     [Fact]
@@ -46,8 +50,8 @@ public class LoginCommandTests
 
         Result<LoginResponse> result = await _handler.Handle(new LoginCommand(user.Email.Value, Password), default);
 
-        result.Value.Should().Be(new LoginResponse(null, true, "challenge-token"));
-        _jwtProvider.DidNotReceive().Create(Arg.Any<User>());
+        result.Value.Should().Be(new LoginResponse(null, null, null, true, "challenge-token"));
+        _sessionService.DidNotReceive().Start(Arg.Any<User>());
     }
 
     [Fact]

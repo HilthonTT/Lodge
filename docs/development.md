@@ -103,6 +103,7 @@ Settings are bound to options classes and validated on startup, so a missing or 
 | --- | --- | --- |
 | `ConnectionStrings` | `Database`, `Cache`, `BlobStorage` | PostgreSQL, Redis (also the SignalR backplane) and Azure Blob Storage (Azurite locally). |
 | `Jwt` | `Issuer`, `Audience`, `SecurityKey`, `TokenExpirationInMinutes` | `SecurityKey` must be ≥ 32 characters. **Override it outside local development.** |
+| `Sessions` | `RefreshTokenLifetimeInDays` | 30 by default (1–365). A refresh token stays valid this many days after it was last used. |
 | `App` | `FrontendBaseUrl`, `ApiPublicBaseUrl` | Browser-facing URLs. E-mail links (`/verify-email`, `/reset-password`, `/messages/…`), the social-login result (`/auth/callback`), the simulated checkout and the payout onboarding return URLs use `FrontendBaseUrl` (`http://localhost:3000`). OAuth redirect URIs and avatar URLs use `ApiPublicBaseUrl` (the gateway, `http://localhost:8000`). |
 | `Authentication:External` | `Google:ClientId`, `Google:ClientSecret`, `GitHub:ClientId`, `GitHub:ClientSecret` | A provider is enabled when both values are set. See [Social login](#social-login-google-and-github). |
 | `MessageBroker` | `HostName`, `Port`, `UserName`, `Password`, `QueueName` | RabbitMQ |
@@ -254,7 +255,7 @@ dotnet ef migrations add <Name> -p backend/src/Lodge.Persistence -s backend/src/
 dotnet ef database update      -p backend/src/Lodge.Persistence -s backend/src/Lodge.Api
 ```
 
-Tables and columns use snake_case (EFCore.NamingConventions). The migrations are `InitialCreate`, `AccountsAndTrust`, `HostingAndListings`, `PaymentsAndReviews` and `MessagingNotificationsExperiences`.
+Tables and columns use snake_case (EFCore.NamingConventions). The migrations are `InitialCreate`, `AccountsAndTrust`, `HostingAndListings`, `PaymentsAndReviews`, `MessagingNotificationsExperiences`, `AuditFixes` and `AccountLifecycle` (sign-in sessions, `user_sessions`).
 
 ## Tests
 
@@ -306,7 +307,10 @@ By default the script uses the locally installed Microsoft Edge. Set `BROWSER_CH
 | Port already in use (5432, 6379, 3000, …) | Stop the local Postgres, Redis or dev server, or change the host port in `docker-compose.yml`. |
 | Images or avatars don't load in the frontend | `Assets:PublicBaseUrl` and `App:ApiPublicBaseUrl` must be reachable from the browser, and `NEXT_PUBLIC_API_BASE_URL` must point at the same host. |
 | CORS errors | The frontend must be served from an origin listed in `Cors:AllowedOrigins`. |
-| `403 User.EmailNotVerified` when booking or hosting | Verify the account through the link in Mailpit, then call `POST /authentication/refresh-token` (or sign in again) so the token's `emailVerified` claim is updated. The seeded accounts are already verified. |
+| `403 User.EmailNotVerified` when booking or hosting | Verify the account through the link in Mailpit, then call `POST /authentication/refresh-token` with the refresh token (or sign in again) so the token's `emailVerified` claim is updated. The seeded accounts are already verified. |
+| `400 Authentication.InvalidRefreshToken` | The refresh token was already rotated (each refresh returns a new one, so store it), the session was signed out (logout, password change or reset, "sign out other devices", account deletion) or it expired (`Sessions:RefreshTokenLifetimeInDays` without use). Sign in again. |
+| `401` right after signing out a device, although the token has not expired | Expected: access tokens of revoked sessions are rejected (the revoked session ids are kept in Redis). |
+| Log: `Demo data was not seeded or upgraded: a seeded demo account has been deleted` | A seeded account (for example `demo@lodge.dev`) was deleted through `DELETE /users/me`. Deleted accounts are anonymized, so the seeder skips its work rather than duplicate the others. Remove the database volume to get the full demo data back. |
 | No verification or reset e-mail | Check Mailpit at <http://localhost:8025>. When running from source, Mailpit must be running (`docker compose up -d mailpit`). Without `Mail:SmtpServer`, e-mails are only logged (see Seq). Resending is throttled to once per minute (`429`). |
 | Social login redirects to `/auth/callback#error=External.ProviderNotConfigured` | Both the client id and the secret of that provider must be set. Restart the API after changing them. |
 | Google shows `redirect_uri_mismatch` (GitHub: "redirect_uri is not associated") | The registered callback must be exactly `{App:ApiPublicBaseUrl}/api/v1/authentication/external/{google\|github}/callback`. |

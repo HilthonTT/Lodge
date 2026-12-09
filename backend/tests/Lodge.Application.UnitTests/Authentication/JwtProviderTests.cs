@@ -1,3 +1,4 @@
+using Lodge.Application.Abstractions.Authentication;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
 using Lodge.Infrastructure.Authentication;
@@ -36,9 +37,26 @@ public class JwtProviderTests
             "hash");
         user.ChangeRole(role);
 
-        var token = new JsonWebToken(_provider.Create(user));
+        var token = new JsonWebToken(_provider.Create(user, Guid.NewGuid()).Token);
 
         token.GetClaim("role").Value.Should().Be(expected);
         token.GetClaim("userId").Value.Should().Be(user.Id.ToString());
+    }
+
+    [Fact]
+    public void Create_Should_IssueTheSessionIdClaim_AndReturnTheExpiry()
+    {
+        var user = User.Create(
+            FirstName.Create("First").Value,
+            LastName.Create("Last").Value,
+            Email.Create("user@lodge.dev").Value,
+            "hash");
+        var sessionId = Guid.NewGuid();
+
+        AccessToken accessToken = _provider.Create(user, sessionId);
+        var token = new JsonWebToken(accessToken.Token);
+
+        token.GetClaim("sid").Value.Should().Be(sessionId.ToString());
+        accessToken.ExpiresOnUtc.Should().BeCloseTo(token.ValidTo, TimeSpan.FromSeconds(1));
     }
 }

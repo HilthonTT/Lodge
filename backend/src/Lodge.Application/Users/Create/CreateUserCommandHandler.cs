@@ -1,8 +1,8 @@
-﻿using Lodge.Application.Abstractions.Authentication;
-using Lodge.Application.Abstractions.Cryptography;
+﻿using Lodge.Application.Abstractions.Cryptography;
 using Lodge.Application.Abstractions.Data;
 using Lodge.Application.Abstractions.Messaging;
 using Lodge.Application.Authentication;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Contracts.Authentication;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
@@ -15,13 +15,13 @@ namespace Lodge.Application.Users.Create;
 /// <param name="userRepository">The user repository.</param>
 /// <param name="passwordHasher">The password hasher.</param>
 /// <param name="unitOfWork">The unit of work.</param>
-/// <param name="jwtProvider">The JWT provider.</param>
+/// <param name="sessionService">Starts the session of the new user.</param>
 /// <param name="accountTokenService">Sends the e-mail verification link.</param>
 internal sealed class CreateUserCommandHandler(
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
     IUnitOfWork unitOfWork,
-    IJwtProvider jwtProvider,
+    ISessionService sessionService,
     IAccountTokenService accountTokenService) : ICommandHandler<CreateUserCommand, TokenResponse>
 {
     /// <inheritdoc />
@@ -57,10 +57,6 @@ internal sealed class CreateUserCommandHandler(
 
         await accountTokenService.SendEmailVerificationAsync(user, cancellationToken);
 
-        string token = jwtProvider.Create(user);
-
-        var response = new TokenResponse(token);
-
-        return response;
+        return sessionService.Start(user);
     }
 }

@@ -6,6 +6,7 @@ using Lodge.Application.Abstractions.Behaviors;
 using Lodge.Application.Abstractions.Caching;
 using Lodge.Application.Abstractions.Realtime;
 using Lodge.Application.Authentication;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Application.Apartments;
 using Lodge.Application.Bookings.Complete;
 using Lodge.Application.Bookings.Expire;
@@ -18,6 +19,7 @@ using Lodge.Application.Payments;
 using Lodge.Application.Payouts;
 using Lodge.Application.Reviews.Publish;
 using Lodge.Application.Stripe;
+using Lodge.Application.Users.Delete;
 using Lodge.Application.Users.TwoFactor;
 using Lodge.Domain.Bookings;
 using Microsoft.Extensions.DependencyInjection;
@@ -61,6 +63,13 @@ public static class DependencyInjection
 
         services.AddScoped<IAccountTokenService, AccountTokenService>();
         services.AddScoped<TwoFactorCodeVerifier>();
+
+        services.AddOptions<SessionOptions>()
+            .BindConfiguration(SessionOptions.SectionName)
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
+        services.AddScoped<ISessionService, SessionService>();
+        services.AddScoped<AccountDeletionGuard>();
 
         services.AddOptions<AssetsOptions>().BindConfiguration(AssetsOptions.SectionName);
         services.AddSingleton<IAssetUrlResolver, AssetUrlResolver>();

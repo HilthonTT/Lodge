@@ -33,10 +33,6 @@ export const authApi = {
   resetPassword: (http: Http, body: ResetPasswordRequest) =>
     http.post<void>("/authentication/reset-password", body).then(() => undefined),
 
-  /** A fresh token with up-to-date claims (e-mail verified, avatar, name…). */
-  refreshToken: (http: Http) =>
-    http.post<TokenResponse>("/authentication/refresh-token").then((r) => r.data),
-
   providers: (http: Http) =>
     http.get<ExternalProvider[]>("/authentication/providers").then((r) => r.data),
 };

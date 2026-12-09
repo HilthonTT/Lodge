@@ -1,9 +1,11 @@
 import type { Http } from "@/lib/api/client";
 import type {
   AvatarResponse,
+  DeleteAccountRequest,
   DisableTwoFactorRequest,
   PublicProfile,
   RecoveryCodesResponse,
+  SignInSession,
   TwoFactorSetupResponse,
   UpdateUserRequest,
   User,
@@ -46,4 +48,22 @@ export const usersApi = {
     http
       .post<RecoveryCodesResponse>(`${userPath(userId)}/two-factor/recovery-codes`, { code })
       .then((r) => r.data),
+
+  /** Where the user is signed in, most recently used first. */
+  sessions: (http: Http) => http.get<SignInSession[]>("/users/me/sessions").then((r) => r.data),
+
+  revokeSession: (http: Http, sessionId: string) =>
+    http.delete<void>(`/users/me/sessions/${encodeURIComponent(sessionId)}`).then(() => undefined),
+
+  revokeOtherSessions: (http: Http) =>
+    http.post<void>("/users/me/sessions/revoke-others").then(() => undefined),
+
+  deleteAccount: (http: Http, body: DeleteAccountRequest) =>
+    http.delete<void>("/users/me", { data: body }).then(() => undefined),
+
+  /** The user's personal data as a JSON file. */
+  exportData: (http: Http) =>
+    http
+      .get<Blob>("/users/me/export", { responseType: "blob", timeout: 60_000 })
+      .then((r) => ({ blob: r.data, contentDisposition: String(r.headers["content-disposition"] ?? "") })),
 };

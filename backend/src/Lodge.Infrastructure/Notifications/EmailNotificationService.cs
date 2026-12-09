@@ -37,6 +37,28 @@ internal sealed class EmailNotificationService(IEmailService emailService) : IEm
     }
 
     /// <inheritdoc />
+    public Task SendAccountDeletedEmailAsync(
+        AccountDeletedEmail accountDeletedEmail,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(accountDeletedEmail);
+
+        var mailRequest = new MailRequest(
+                accountDeletedEmail.EmailTo,
+                "Your Lodge account was deleted",
+                $"Hello {accountDeletedEmail.Name}," +
+                Environment.NewLine +
+                Environment.NewLine +
+                "Your Lodge account and your personal data have been deleted, and you have been signed out on every " +
+                "device. Bookings, payments and reviews are kept for our records without your name." +
+                Environment.NewLine +
+                Environment.NewLine +
+                "If you did not do this, please contact us right away.");
+
+        return emailService.SendEmailAsync(mailRequest, cancellationToken);
+    }
+
+    /// <inheritdoc />
     public Task SendWelcomeEmailAsync(
         WelcomeEmail welcomeEmail, 
         CancellationToken cancellationToken = default)

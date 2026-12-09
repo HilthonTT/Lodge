@@ -17,7 +17,7 @@ import { useSession } from "@/features/auth/session-provider";
 import { appendMessageToThread, bumpConversation } from "@/features/messaging/hooks/use-messaging";
 import { notificationHref, useNotificationText } from "@/features/notifications/notification-text";
 import { prependNotification } from "@/features/notifications/hooks/use-notifications";
-import { readToken } from "@/lib/auth/token.client";
+import { getFreshToken } from "@/lib/auth/token.client";
 import { env } from "@/lib/env";
 import { queryKeys } from "@/lib/query-keys";
 import type { AppNotification, Message, UnreadCounts } from "@/types/api";
@@ -40,8 +40,9 @@ function backoff(attempt: number) {
 /**
  * One SignalR connection per signed-in tab. Hub events are written straight into
  * the TanStack Query cache; when the hub is down, queries fall back to polling
- * (see `usePollingInterval`). The connection is restarted whenever the token
- * changes (sign-in, refresh) and stopped on sign-out.
+ * (see `usePollingInterval`). The connection is restarted when the sign-in session
+ * changes and stopped on sign-out; token refreshes don't restart it, but every
+ * (re)connect asks for a fresh token.
  */
 export function RealtimeProvider({ children }: { children: React.ReactNode }) {
   const { session } = useSession();
@@ -58,8 +59,8 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     latest.current = { queryClient, router, pathname, t, notificationText, userId: session?.userId ?? null };
   });
 
-  // A new token (sign-in or refresh) means a new connection.
-  const tokenKey = session ? `${session.userId}:${session.expiresAt}` : null;
+  // A new sign-in session means a new connection. Tokens from before sessions existed have no id.
+  const tokenKey = session ? `${session.userId}:${session.sessionId ?? session.expiresAt}` : null;
 
   useEffect(() => {
     if (!tokenKey) return;
@@ -69,7 +70,7 @@ export function RealtimeProvider({ children }: { children: React.ReactNode }) {
     let attempt = 0;
 
     const connection: HubConnection = new HubConnectionBuilder()
-      .withUrl(HUB_URL, { accessTokenFactory: () => readToken() ?? "", withCredentials: true })
+      .withUrl(HUB_URL, { accessTokenFactory: async () => (await getFreshToken()) ?? "", withCredentials: true })
       .withAutomaticReconnect({ nextRetryDelayInMilliseconds: (ctx: RetryContext) => backoff(ctx.previousRetryCount) })
       .configureLogging(process.env.NODE_ENV === "production" ? LogLevel.None : LogLevel.Warning)
       .build();

@@ -2,7 +2,15 @@ import { jwtDecode } from "jwt-decode";
 
 import type { UserRole } from "@/types/api";
 
+/** The access token (JWT). Readable by scripts: the browser client and SignalR send it as a bearer token. */
 export const TOKEN_COOKIE = "lodge_token";
+/** The rotating refresh token. httpOnly: only the Next.js server (proxy and /api/auth/*) ever reads it. */
+export const REFRESH_COOKIE = "lodge_refresh";
+/** "1" while a refresh token cookie exists, so client code knows a refresh is worth trying. Holds no secret. */
+export const SIGNED_IN_COOKIE = "lodge_signed_in";
+
+/** Refresh the access token once it has less than this much life left. */
+export const REFRESH_MARGIN_MS = 60_000;
 
 /** Claims issued by Lodge.Infrastructure/Authentication/JwtProvider. */
 type LodgeJwtClaims = {
@@ -16,6 +24,8 @@ type LodgeJwtClaims = {
   role?: string | string[];
   /** Long-form claim name some .NET token handlers emit instead of `role`. */
   "http://schemas.microsoft.com/ws/2008/06/identity/claims/role"?: string | string[];
+  /** Id of the sign-in session (see GET /users/me/sessions). Missing in tokens issued before sessions existed. */
+  sid?: string;
   exp?: number;
 };
 
@@ -35,6 +45,8 @@ export type Session = {
   role: UserRole;
   /** From the token, so it can lag behind the account until the session is refreshed. */
   emailVerified: boolean;
+  /** The sign-in session the token belongs to, or null for tokens issued before sessions existed. */
+  sessionId: string | null;
   /** Expiry as epoch milliseconds. */
   expiresAt: number;
 };
@@ -58,11 +70,18 @@ export function decodeSession(token: string | null | undefined, now = Date.now()
       role: readRole(claims),
       // Tokens issued before the claim existed belong to verified (seeded) accounts.
       emailVerified: claims.emailVerified?.toLowerCase() !== "false",
+      sessionId: claims.sid || null,
       expiresAt,
     };
   } catch {
     return null;
   }
+}
+
+/** Whether a well-formed token should be swapped for a new one before it is used. */
+export function needsRefresh(token: string | null | undefined, now = Date.now()): boolean {
+  const session = decodeSession(token, now);
+  return !session || session.expiresAt - REFRESH_MARGIN_MS <= now;
 }
 
 /** Whether the (optimistically decoded) session belongs to an administrator. */

@@ -27,6 +27,8 @@ public sealed class LodgeDbContext(DbContextOptions<LodgeDbContext> options)
 
     public DbSet<UserToken> UserTokens { get; set; } = null!;
 
+    public DbSet<UserSession> UserSessions { get; set; } = null!;
+
     public DbSet<ExternalLogin> ExternalLogins { get; set; } = null!;
 
     public DbSet<RecoveryCode> RecoveryCodes { get; set; } = null!;

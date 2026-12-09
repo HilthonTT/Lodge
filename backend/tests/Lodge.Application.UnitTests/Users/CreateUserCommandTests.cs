@@ -1,7 +1,7 @@
-﻿using Lodge.Application.Abstractions.Authentication;
-using Lodge.Application.Abstractions.Cryptography;
+﻿using Lodge.Application.Abstractions.Cryptography;
 using Lodge.Application.Abstractions.Data;
 using Lodge.Application.Authentication;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Application.Users.Create;
 using Lodge.Contracts.Authentication;
 using Lodge.Domain.Core.Primitives;
@@ -23,7 +23,7 @@ public class CreateUserCommandTests
     private readonly IUserRepository _userRepositoryMock;
     private readonly IPasswordHasher _passwordHasherMock;
     private readonly IUnitOfWork _unitOfWorkMock;
-    private readonly IJwtProvider _jwtProviderMock;
+    private readonly ISessionService _sessionServiceMock;
     private readonly IAccountTokenService _accountTokenServiceMock = Substitute.For<IAccountTokenService>();
 
     public CreateUserCommandTests()
@@ -31,13 +31,15 @@ public class CreateUserCommandTests
         _userRepositoryMock = Substitute.For<IUserRepository>();
         _passwordHasherMock = Substitute.For<IPasswordHasher>();
         _unitOfWorkMock = Substitute.For<IUnitOfWork>();
-        _jwtProviderMock = Substitute.For<IJwtProvider>();
+        _sessionServiceMock = Substitute.For<ISessionService>();
+        _sessionServiceMock.Start(Arg.Any<User>())
+            .Returns(new TokenResponse("access-token", "refresh-token", DateTime.UtcNow.AddMinutes(10)));
 
         _handler = new CreateUserCommandHandler(
             _userRepositoryMock,
             _passwordHasherMock,
             _unitOfWorkMock,
-            _jwtProviderMock,
+            _sessionServiceMock,
             _accountTokenServiceMock);
     }
 
@@ -120,7 +122,7 @@ public class CreateUserCommandTests
     }
 
     [Fact]
-    public async Task Handle_Should_CallJwtProvider_WhenCreateSucceeds()
+    public async Task Handle_Should_StartASession_WhenCreateSucceeds()
     {
         // Arrange
         _passwordHasherMock.HashPassword(Arg.Is<Password>(p => p.Value == Command.Password))
@@ -133,6 +135,6 @@ public class CreateUserCommandTests
         await _handler.Handle(Command, default);
 
         // Assert
-        _jwtProviderMock.Received(1).Create(Arg.Is<User>(u => u.Email == Command.Email));
+        _sessionServiceMock.Received(1).Start(Arg.Is<User>(u => u.Email == Command.Email));
     }
 }

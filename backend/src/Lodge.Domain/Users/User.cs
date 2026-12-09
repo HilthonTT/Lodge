@@ -15,6 +15,21 @@ public sealed class User : Entity, IAuditableEntity, ISoftDeletableEntity
     /// </summary>
     public const int BioMaxLength = 500;
 
+    /// <summary>
+    /// The first name of a deleted user.
+    /// </summary>
+    public const string DeletedFirstName = "Deleted";
+
+    /// <summary>
+    /// The last name of a deleted user.
+    /// </summary>
+    public const string DeletedLastName = "user";
+
+    /// <summary>
+    /// The name shown for a deleted user (e.g. as the author of a review).
+    /// </summary>
+    public const string DeletedDisplayName = $"{DeletedFirstName} {DeletedLastName}";
+
     // Null for accounts that were created through a social login and never set a password.
     private string? _passwordHash;
 
@@ -254,6 +269,43 @@ public sealed class User : Entity, IAuditableEntity, ISoftDeletableEntity
         TwoFactorEnabledOnUtc = null;
         TwoFactorLastUsedStep = null;
     }
+
+    /// <summary>
+    /// Deletes the account: the personal data is anonymized and the user is marked as deleted, so they can no longer
+    /// sign in and their profile is gone. The row itself stays, so bookings, payments and reviews keep their author.
+    /// <list type="bullet">
+    /// <item>The name becomes <see cref="DeletedDisplayName"/>.</item>
+    /// <item>The e-mail address becomes a unique tombstone (<see cref="DeletedEmail"/>), so the address can be used to
+    /// register again.</item>
+    /// <item>The bio, avatar, password, two-factor setup and the Superhost badge are removed.</item>
+    /// </list>
+    /// Does nothing when the user is already deleted. The caller removes the avatar blob, the external logins, the
+    /// recovery codes and the sessions.
+    /// </summary>
+    public void Delete(DateTime utcNow)
+    {
+        if (Deleted)
+        {
+            return;
+        }
+
+        FirstName = FirstName.Create(DeletedFirstName).Value;
+        LastName = LastName.Create(DeletedLastName).Value;
+        Email = Email.Create(DeletedEmail(Id)).Value;
+        Bio = null;
+        ImageId = null;
+        _passwordHash = null;
+        IsSuperhost = false;
+        DisableTwoFactor();
+
+        Deleted = true;
+        DeletedOnUtc = utcNow;
+    }
+
+    /// <summary>
+    /// The unique, undeliverable e-mail address (<c>.invalid</c> top-level domain) a deleted user gets.
+    /// </summary>
+    public static string DeletedEmail(Guid userId) => $"deleted-{userId:N}@deleted.lodge.invalid";
 
     /// <summary>
     /// Records the time step of an accepted TOTP code (codes of this or earlier steps are rejected afterwards).

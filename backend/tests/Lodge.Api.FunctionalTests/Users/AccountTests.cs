@@ -59,7 +59,9 @@ public class AccountTests(FunctionalTestWebAppFactory factory) : BaseFunctionalT
         UserResponse? after = await client.GetFromJsonAsync<UserResponse>("api/v1/users/auth");
         after!.EmailVerified.Should().BeTrue();
 
-        HttpResponseMessage refreshed = await client.PostAsync("api/v1/authentication/refresh-token", null);
+        // Refreshing (with the refresh token, no access token needed) updates the claim.
+        HttpResponseMessage refreshed = await HttpClient.PostAsJsonAsync(
+            "api/v1/authentication/refresh-token", new RefreshTokenRequest(token.RefreshToken));
         refreshed.StatusCode.Should().Be(HttpStatusCode.OK);
         new JsonWebToken((await refreshed.GetTokenAsync()).Token).GetClaim("emailVerified").Value.Should().Be("true");
     }
@@ -140,11 +142,16 @@ public class AccountTests(FunctionalTestWebAppFactory factory) : BaseFunctionalT
 
         (await HttpClient.PostAsJsonAsync("api/v1/authentication/login", new LoginRequest(email, Password)))
             .StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await HttpClient.PostAsJsonAsync("api/v1/authentication/login", new LoginRequest(email, NewPassword)))
-            .StatusCode.Should().Be(HttpStatusCode.OK);
+        HttpResponseMessage login = await HttpClient.PostAsJsonAsync(
+            "api/v1/authentication/login", new LoginRequest(email, NewPassword));
+        login.StatusCode.Should().Be(HttpStatusCode.OK);
+
+        // Resetting the password signed out every session.
+        (await client.GetAsync("api/v1/users/auth")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
 
         // The link proved ownership of the mailbox.
-        (await client.GetFromJsonAsync<UserResponse>("api/v1/users/auth"))!.EmailVerified.Should().BeTrue();
+        (HttpClient signedIn, _) = Authenticate(await login.GetTokenAsync());
+        (await signedIn.GetFromJsonAsync<UserResponse>("api/v1/users/auth"))!.EmailVerified.Should().BeTrue();
     }
 
     [Fact]

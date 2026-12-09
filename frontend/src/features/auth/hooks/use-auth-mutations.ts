@@ -6,6 +6,7 @@ import { useCallback } from "react";
 
 import { getBrowserHttp } from "@/lib/api/browser";
 import type { ApiError } from "@/lib/api/client";
+import { readToken, refreshAccessToken } from "@/lib/auth/token.client";
 import { queryKeys } from "@/lib/query-keys";
 import type { LoginRequest, LoginResponse, RegisterRequest, ResetPasswordRequest, TwoFactorLoginRequest } from "@/types/api";
 
@@ -18,7 +19,9 @@ export function useLogin() {
   return useMutation<LoginResponse, ApiError, LoginRequest>({
     mutationFn: async (body) => {
       const result = await authApi.login(getBrowserHttp(), body);
-      if (result.token) signIn(result.token);
+      if (result.token && result.refreshToken) {
+        await signIn({ token: result.token, refreshToken: result.refreshToken, expiresOnUtc: result.expiresOnUtc ?? "" });
+      }
       return result;
     },
   });
@@ -27,14 +30,14 @@ export function useLogin() {
 export function useLoginTwoFactor() {
   const { signIn } = useSession();
   return useMutation<unknown, ApiError, TwoFactorLoginRequest>({
-    mutationFn: async (body) => signIn((await authApi.loginTwoFactor(getBrowserHttp(), body)).token),
+    mutationFn: async (body) => signIn(await authApi.loginTwoFactor(getBrowserHttp(), body)),
   });
 }
 
 export function useRegister() {
   const { signIn } = useSession();
   return useMutation<unknown, ApiError, RegisterRequest>({
-    mutationFn: async (body) => signIn((await authApi.register(getBrowserHttp(), body)).token),
+    mutationFn: async (body) => signIn(await authApi.register(getBrowserHttp(), body)),
   });
 }
 
@@ -63,23 +66,18 @@ export function useResendVerification() {
 }
 
 /**
- * Swaps the session cookie for a fresh token so claims such as `emailVerified`,
- * the name and the avatar are current, then re-renders server components.
+ * Swaps the access token for a fresh one (through the refresh token) so claims such as
+ * `emailVerified`, the name and the avatar are current, then re-renders server components.
  * Resolves false (and keeps the old session) when the refresh fails.
  */
 export function useRefreshSession() {
-  const { signIn } = useSession();
   const router = useRouter();
   return useCallback(async () => {
-    try {
-      const { token } = await authApi.refreshToken(getBrowserHttp());
-      signIn(token);
-      router.refresh();
-      return true;
-    } catch {
-      return false;
-    }
-  }, [router, signIn]);
+    // Passing the current token as stale forces a real refresh even if it is still valid.
+    const outcome = await refreshAccessToken(readToken());
+    if (outcome.ok) router.refresh();
+    return outcome.ok;
+  }, [router]);
 }
 
 /** Social login providers configured on the server (usually none locally). */

@@ -131,7 +131,7 @@ export function UserMenu() {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onSelect={() => signOut({ redirectTo: "/" })}>
+        <DropdownMenuItem variant="destructive" onSelect={() => void signOut({ redirectTo: "/" })}>
           <LogOut /> {t("signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>

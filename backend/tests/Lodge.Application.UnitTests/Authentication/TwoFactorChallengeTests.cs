@@ -55,7 +55,7 @@ public class TwoFactorChallengeTests
     [Fact]
     public async Task AccessToken_Should_NotBeAcceptedAsChallenge()
     {
-        string accessToken = _provider.Create(_user);
+        string accessToken = _provider.Create(_user, Guid.NewGuid()).Token;
 
         (await _provider.ValidateTwoFactorChallengeAsync(accessToken)).Should().BeNull();
     }
@@ -79,7 +79,7 @@ public class TwoFactorChallengeTests
             _user.VerifyEmail(DateTime.UtcNow);
         }
 
-        var token = new JsonWebToken(_provider.Create(_user));
+        var token = new JsonWebToken(_provider.Create(_user, Guid.NewGuid()).Token);
 
         token.GetClaim("emailVerified").Value.Should().Be(expected);
     }

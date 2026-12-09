@@ -1,8 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, LogOut, Mail } from "lucide-react";
-import { useLocale, useTranslations } from "next-intl";
+import { Loader2, Mail } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -16,14 +16,13 @@ import { CheckInbox } from "@/features/auth/components/forgot-password-form";
 import { FormError } from "@/features/auth/components/form-error";
 import { PasswordInput } from "@/features/auth/components/password-input";
 import { useForgotPassword } from "@/features/auth/hooks/use-auth-mutations";
-import { useSession } from "@/features/auth/session-provider";
 import { hasErrorCode, useApiErrorMessage } from "@/i18n/api-errors";
-import { formatTime } from "@/lib/dates";
 import type { ExternalProviderName, User } from "@/types/api";
 
 import { useChangePassword, useCurrentUser } from "../hooks/use-user";
 import { createPasswordFormSchema, type PasswordFormValues } from "../schemas";
 import { SettingsRow } from "./settings-row";
+import { SignedInDevices } from "./signed-in-devices";
 import { TwoFactorSettings } from "./two-factor-settings";
 
 const PROVIDERS = [
@@ -68,7 +67,7 @@ export function LoginSecurity() {
       <PasswordRow user={user} />
       <TwoFactorSettings user={user} />
       <ConnectedAccounts user={user} />
-      <CurrentSession />
+      <SignedInDevices />
     </div>
   );
 }
@@ -92,7 +91,7 @@ function PasswordRow({ user }: { user: User }) {
       {noPassword ? (
         <SetPasswordPanel email={user.email} />
       ) : (
-        <PasswordForm onNoPassword={() => setPasswordNotSet(true)} />
+        <PasswordForm onNoPassword={() => setPasswordNotSet(true)} onChanged={() => setEditing(false)} />
       )}
     </SettingsRow>
   );
@@ -122,10 +121,9 @@ function SetPasswordPanel({ email }: { email: string }) {
   );
 }
 
-function PasswordForm({ onNoPassword }: { onNoPassword: () => void }) {
+function PasswordForm({ onNoPassword, onChanged }: { onNoPassword: () => void; onChanged: () => void }) {
   const t = useTranslations();
   const errorMessage = useApiErrorMessage();
-  const { signOut } = useSession();
   const changePassword = useChangePassword();
   const tValidation = useTranslations("validation");
   const schema = useMemo(() => createPasswordFormSchema(tValidation), [tValidation]);
@@ -139,8 +137,10 @@ function PasswordForm({ onNoPassword }: { onNoPassword: () => void }) {
   const onSubmit = form.handleSubmit(async ({ currentPassword, password }) => {
     try {
       await changePassword.mutateAsync({ currentPassword, password });
+      // The API keeps this session and signs out every other one.
       toast.success(t("settings.security.changed"), { description: t("settings.security.changedDescription") });
-      signOut({ redirectTo: "/login" });
+      form.reset();
+      onChanged();
     } catch (error) {
       if (hasErrorCode(error, "User.PasswordNotSet")) onNoPassword();
     }
@@ -215,36 +215,6 @@ function ConnectedAccounts({ user }: { user: User }) {
           );
         })}
       </ul>
-    </section>
-  );
-}
-
-function CurrentSession() {
-  const t = useTranslations("settings.security");
-  const locale = useLocale();
-  const { session, signOut } = useSession();
-  const expires = session ? new Date(session.expiresAt) : null;
-
-  return (
-    <section className="flex flex-col gap-4 py-6 sm:flex-row sm:items-center sm:justify-between">
-      <div className="grid gap-1">
-        <h2 className="font-medium">{t("currentSession")}</h2>
-        <p className="text-sm text-muted-foreground">
-          {t("signedInAs", { email: session?.email ?? "" })}
-          {expires && (
-            <>
-              {" "}
-              ·{" "}
-              <time dateTime={expires.toISOString()} suppressHydrationWarning>
-                {t("expiresAt", { time: formatTime(expires, locale) })}
-              </time>
-            </>
-          )}
-        </p>
-      </div>
-      <Button variant="outline" onClick={() => signOut({ redirectTo: "/" })}>
-        <LogOut aria-hidden="true" /> {t("signOut")}
-      </Button>
     </section>
   );
 }

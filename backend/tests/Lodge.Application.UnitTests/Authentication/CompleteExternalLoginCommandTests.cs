@@ -1,7 +1,9 @@
 using Lodge.Application.Abstractions.Authentication;
 using Lodge.Application.Authentication.External;
 using Lodge.Application.Authentication.External.Complete;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Application.Core.Errors;
+using Lodge.Contracts.Authentication;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
 using NSubstitute;
@@ -21,6 +23,7 @@ public class CompleteExternalLoginCommandTests
     private readonly IExternalLoginRepository _externalLoginRepository = Substitute.For<IExternalLoginRepository>();
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IJwtProvider _jwtProvider = Substitute.For<IJwtProvider>();
+    private readonly ISessionService _sessionService = Substitute.For<ISessionService>();
     private readonly CompleteExternalLoginCommandHandler _handler;
 
     public CompleteExternalLoginCommandTests()
@@ -28,7 +31,10 @@ public class CompleteExternalLoginCommandTests
         IDateTimeProvider dateTimeProvider = Substitute.For<IDateTimeProvider>();
         dateTimeProvider.UtcNow.Returns(UtcNow);
 
-        _jwtProvider.Create(Arg.Any<User>()).Returns(call => $"token-for-{call.Arg<User>().Id}");
+        _sessionService.Start(Arg.Any<User>()).Returns(call => new TokenResponse(
+            $"token-for-{call.Arg<User>().Id}",
+            $"refresh-for-{call.Arg<User>().Id}",
+            UtcNow.AddHours(1)));
         _jwtProvider.CreateTwoFactorChallenge(Arg.Any<User>()).Returns("challenge");
 
         _handler = new CompleteExternalLoginCommandHandler(
@@ -36,7 +42,8 @@ public class CompleteExternalLoginCommandTests
             _externalLoginRepository,
             _userRepository,
             _jwtProvider,
-            dateTimeProvider);
+            dateTimeProvider,
+            _sessionService);
     }
 
     [Fact]
@@ -50,7 +57,7 @@ public class CompleteExternalLoginCommandTests
 
         Result<ExternalLoginResult> result = await _handler.Handle(Command, default);
 
-        result.Value.Should().Be(new ExternalLoginResult($"token-for-{user.Id}", null, "/trips"));
+        result.Value.Should().Be(new ExternalLoginResult($"token-for-{user.Id}", $"refresh-for-{user.Id}", null, "/trips"));
         _externalLoginRepository.DidNotReceive().Insert(Arg.Any<ExternalLogin>());
         _userRepository.DidNotReceive().Insert(Arg.Any<User>());
     }
@@ -136,7 +143,7 @@ public class CompleteExternalLoginCommandTests
 
         Result<ExternalLoginResult> result = await _handler.Handle(Command, default);
 
-        result.Value.Should().Be(new ExternalLoginResult(null, "challenge", "/trips"));
+        result.Value.Should().Be(new ExternalLoginResult(null, null, "challenge", "/trips"));
     }
 
     [Theory]

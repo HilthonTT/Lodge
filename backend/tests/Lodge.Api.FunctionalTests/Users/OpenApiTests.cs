@@ -23,6 +23,7 @@ public class OpenApiTests(FunctionalTestWebAppFactory factory) : BaseFunctionalT
             "/api/v1/authentication/reset-password",
             "/api/v1/authentication/login/two-factor",
             "/api/v1/authentication/refresh-token",
+            "/api/v1/authentication/logout",
             "/api/v1/authentication/providers",
             "/api/v1/authentication/external/{provider}",
             "/api/v1/authentication/external/{provider}/callback",
@@ -32,6 +33,11 @@ public class OpenApiTests(FunctionalTestWebAppFactory factory) : BaseFunctionalT
             "/api/v1/users/{userId}/two-factor/recovery-codes",
             "/api/v1/users/{userId}/avatar",
             "/api/v1/users/{userId}/profile",
+            "/api/v1/users/me",
+            "/api/v1/users/me/export",
+            "/api/v1/users/me/sessions",
+            "/api/v1/users/me/sessions/{sessionId}",
+            "/api/v1/users/me/sessions/revoke-others",
         ]);
     }
 

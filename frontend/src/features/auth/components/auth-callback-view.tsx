@@ -30,16 +30,17 @@ const EXTERNAL_ERROR_KEYS = {
 type ExternalErrorKey = (typeof EXTERNAL_ERROR_KEYS)[keyof typeof EXTERNAL_ERROR_KEYS] | "unknown";
 
 type CallbackResult =
-  | { kind: "token"; token: string; returnUrl: string }
+  | { kind: "token"; token: string; refreshToken: string; returnUrl: string }
   | { kind: "twoFactor"; twoFactorToken: string; returnUrl: string }
   | { kind: "error"; errorKey: ExternalErrorKey };
 
-/** Reads `#token=…` / `#twoFactorToken=…` / `#error=…` (plus `returnUrl`) from the URL fragment. */
+/** Reads `#token=…&refreshToken=…` / `#twoFactorToken=…` / `#error=…` (plus `returnUrl`) from the URL fragment. */
 function parseFragment(hash: string): CallbackResult {
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const returnUrl = safeRedirectPath(params.get("returnUrl"));
   const token = params.get("token");
-  if (token) return { kind: "token", token, returnUrl };
+  const refreshToken = params.get("refreshToken");
+  if (token && refreshToken) return { kind: "token", token, refreshToken, returnUrl };
   const twoFactorToken = params.get("twoFactorToken");
   if (twoFactorToken) return { kind: "twoFactor", twoFactorToken, returnUrl };
   const error = params.get("error") ?? "";
@@ -52,7 +53,7 @@ function parseFragment(hash: string): CallbackResult {
 /**
  * Landing page for the social login redirect. Client-only (the fragment never
  * reaches the server); the fragment is removed from history straight away so
- * the token doesn't linger in the address bar or the back stack.
+ * the tokens don't linger in the address bar or the back stack.
  */
 export function AuthCallbackView() {
   const t = useTranslations("auth.callback");
@@ -75,15 +76,14 @@ export function AuthCallbackView() {
     window.history.replaceState(window.history.state, "", window.location.pathname);
 
     if (result.kind === "token") {
-      try {
-        signIn(result.token);
-      } catch {
-        router.replace(loginUrl());
-        return;
-      }
-      toast.success(tLogin("success"));
-      router.replace(result.returnUrl);
-      router.refresh();
+      signIn({ token: result.token, refreshToken: result.refreshToken, expiresOnUtc: "" }).then(
+        () => {
+          toast.success(tLogin("success"));
+          router.replace(result.returnUrl);
+          router.refresh();
+        },
+        () => router.replace(loginUrl()),
+      );
     }
   }, [result, router, signIn, tLogin]);
 

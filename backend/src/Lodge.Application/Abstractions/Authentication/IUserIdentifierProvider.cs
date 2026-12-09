@@ -9,4 +9,10 @@ public interface IUserIdentifierProvider
     /// Gets the authenticated user identifier
     /// </summary>
     Guid UserId { get; }
+
+    /// <summary>
+    /// Gets the session of the current access token (the <c>sid</c> claim), or null when the request is not
+    /// authenticated or the token has no session.
+    /// </summary>
+    Guid? SessionId { get; }
 }

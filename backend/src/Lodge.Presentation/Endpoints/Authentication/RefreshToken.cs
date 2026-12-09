@@ -11,19 +11,25 @@ using Microsoft.AspNetCore.Routing;
 namespace Lodge.Presentation.Endpoints.Authentication;
 
 /// <summary>
-/// Issues a fresh access token for the signed-in user (e.g. to update the <c>emailVerified</c> claim).
+/// Exchanges a refresh token for new tokens (<c>{ token, refreshToken, expiresOnUtc }</c>). The refresh token is
+/// rotated: the old one stops working. Anonymous, so it also works once the access token has expired.
 /// </summary>
 internal sealed class RefreshToken : IEndpoint
 {
     public void MapEndpoint(IEndpointRouteBuilder app)
     {
-        app.MapPost("authentication/refresh-token", async (ISender sender, CancellationToken cancellationToken) =>
+        app.MapPost("authentication/refresh-token", async (
+            RefreshTokenRequest request,
+            ISender sender,
+            CancellationToken cancellationToken) =>
         {
-            Result<TokenResponse> result = await sender.Send(new RefreshTokenCommand(), cancellationToken);
+            Result<TokenResponse> result = await sender.Send(
+                new RefreshTokenCommand(request.RefreshToken),
+                cancellationToken);
 
             return result.Match(Results.Ok, CustomResults.Problem);
         })
         .WithTags(Tags.Authentication)
-        .RequireAuthorization();
+        .AllowAnonymous();
     }
 }

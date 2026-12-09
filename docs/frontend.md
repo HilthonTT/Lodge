@@ -24,7 +24,7 @@ frontend/src/
 ├─ app/                     routes only: thin pages that compose feature components
 │  ├─ (main)/               listing, search, apartment detail, stays (checkout), bookings, settings, admin/bookings
 │  ├─ (auth)/               login, register
-│  └─ api/health/           container health check
+│  └─ api/                  route handlers: health (container check), auth/{session,refresh,logout}
 ├─ features/<feature>/      apartments · auth · bookings · users
 │  ├─ api/                  typed endpoint functions: (http, …args) => Promise<T>
 │  ├─ components/           feature UI
@@ -37,7 +37,7 @@ frontend/src/
 ├─ i18n/                    next-intl: locale config, request config, language action, typed messages
 ├─ lib/                     env (zod-validated), api clients, auth/session, dates, formatting, query keys
 ├─ types/api.ts             mirrors backend/src/Lodge.Contracts
-└─ proxy.ts                 route protection (Next 16's replacement for middleware)
+└─ proxy.ts                 token refresh + route protection (Next 16's replacement for middleware)
 
 frontend/messages/          en.json (source of truth), nl.json, fr.json
 ```
@@ -53,13 +53,37 @@ Rule of thumb: `app/` decides *what* is on a page, `features/` decides *how*, an
 
 ## Authentication
 
-1. Login and register store the JWT in a `SameSite=Lax` cookie. The cookie expires with the token and is marked `Secure` on HTTPS.
-2. `src/proxy.ts` checks the cookie before rendering. Signed-out users who open `/bookings`, `/settings`, `/stays` or `/admin` are redirected to `/login?next=…`; signed-in users who open `/login` or `/register` are redirected away. The `next` parameter only accepts same-site paths.
-3. `/admin/*` additionally requires the `Admin` role, read from the token's `role` claim. Guests are redirected to `/`. The admin pages also check the role on the server with `requireAdminSession()`, and the API enforces it again.
-4. The client signs out automatically when the token expires and on any `401` from the API.
+Every sign-in returns a token pair: a short-lived access token (JWT) and a rotating refresh token (see [Tokens](api.md#tokens)).
+
+| Cookie | Holds | Readable by scripts | Lifetime |
+| --- | --- | --- | --- |
+| `lodge_token` | access token | yes (the browser HTTP client and SignalR send it as a bearer token) | until the JWT expires |
+| `lodge_refresh` | refresh token | **no** (`httpOnly`) | 30 days, renewed on every refresh |
+| `lodge_signed_in` | `"1"`, no secret | yes, so client code knows a refresh is worth trying | same as `lodge_refresh` |
+
+All three are `SameSite=Lax`, `Path=/`, and `Secure` on HTTPS. Only the Next.js server writes them:
+
+1. **Sign-in.** Login, 2FA login and register call the API from the browser (so the session records the user's own browser and address), then post the pair to `POST /api/auth/session`, which sets the cookies. The social login callback (`/auth/callback#token=…&refreshToken=…`) does the same and removes the fragment from history.
+2. **Refresh.** The refresh token never reaches scripts again. Refreshes go through the Next.js server:
+   * **Server side**, `src/proxy.ts` runs on every page. When the access token is missing or expires within a minute and a refresh cookie exists, it swaps the pair before any Server Component reads the cookie.
+   * **Client side**, `POST /api/auth/refresh` swaps the pair. The session provider calls it a minute before the access token expires (and when a sleeping tab wakes up). The browser HTTP client calls it before a request when the token is about to expire, and after a `401`, retrying the request once.
+3. **Single flight.** The API rotates the refresh token and rejects the old one, so it must never be sent twice. In a tab, all callers share one refresh promise. Tabs take turns through a Web Lock, and a tab that finds a fresh token in the cookie uses it instead of refreshing again. On the server, the proxy and route handlers share one exchange per refresh token, and keep its result for 30 seconds, so requests still carrying the old cookie get the same new pair.
+4. **Sign-out.** `POST /api/auth/logout` revokes the session on the API (`POST /authentication/logout` with the refresh token) and clears the cookies. The session provider then clears cached user data, which also stops the SignalR connection. When a refresh is rejected (the session was revoked elsewhere, the password was reset, the refresh token expired), the user is signed out with a *session expired* toast and sent to the login page if the page needs an account.
+5. `src/proxy.ts` also gates routes. Signed-out users who open `/bookings`, `/settings`, `/stays`, `/admin` and the other account pages are redirected to `/login?next=…`; signed-in users who open `/login` or `/register` are redirected away. The `next` parameter only accepts same-site paths.
+6. `/admin/*` additionally requires the `Admin` role, read from the token's `role` claim. Guests are redirected to `/`. The admin pages also check the role on the server with `requireAdminSession()`, and the API enforces it again.
 
 > [!NOTE]
 > The proxy check is only optimistic (it decodes the token but cannot verify it). The API verifies the token's signature on every request.
+
+> [!NOTE]
+> Because refreshes go through the Next.js server, the API sees the frontend server's address, not the browser's, for a refresh. The address shown in *Where you're signed in* is the one of the last sign-in or refresh.
+
+## Account settings
+
+* **Login & security** (`/settings/login-and-security`): password, two-step verification, connected accounts and **Where you're signed in**, the list of active sessions with device, IP address, last activity and a *This device* badge. Each session can be signed out, or every session except this one, after a confirmation. Changing the password keeps this session and signs out the others.
+* **Privacy & data** (`/settings/privacy`):
+  * **Download your data** fetches `GET /users/me/export` with the bearer token and saves it as `lodge-data-<date>.json`.
+  * **Delete account** opens a dialog that lists what happens, then asks for the password (or, for accounts without one, the e-mail address typed out) and, with 2FA on, an authenticator code. When the API refuses (`409 Account.*`), the dialog explains why and links to the page that resolves it (trips, reservations, experiences or payouts). After deletion the user is signed out and lands on the home page with a confirmation toast.
 
 ## Booking UX
 

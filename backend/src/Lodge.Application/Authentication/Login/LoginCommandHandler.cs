@@ -1,5 +1,6 @@
 using Lodge.Application.Abstractions.Authentication;
 using Lodge.Application.Abstractions.Messaging;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Contracts.Authentication;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
@@ -8,12 +9,13 @@ namespace Lodge.Application.Authentication.Login;
 
 /// <summary>
 /// Represents the <see cref="LoginCommand"/> handler. Users with two-factor authentication get a challenge token
-/// instead of an access token.
+/// instead of an access token; everyone else gets a new session (access and refresh token).
 /// </summary>
 internal sealed class LoginCommandHandler(
     IUserRepository userRepository,
     IPasswordHashChecker passwordHashChecker,
-    IJwtProvider jwtProvider) : ICommandHandler<LoginCommand, LoginResponse>
+    IJwtProvider jwtProvider,
+    ISessionService sessionService) : ICommandHandler<LoginCommand, LoginResponse>
 {
     /// <inheritdoc />
     public async Task<Result<LoginResponse>> Handle(LoginCommand request, CancellationToken cancellationToken)
@@ -35,6 +37,6 @@ internal sealed class LoginCommandHandler(
 
         return user.TwoFactorEnabled
             ? LoginResponse.WithTwoFactorChallenge(jwtProvider.CreateTwoFactorChallenge(user))
-            : LoginResponse.WithToken(jwtProvider.Create(user));
+            : LoginResponse.WithTokens(sessionService.Start(user));
     }
 }

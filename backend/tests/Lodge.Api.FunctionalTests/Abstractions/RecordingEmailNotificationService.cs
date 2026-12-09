@@ -28,6 +28,9 @@ public sealed class RecordingEmailNotificationService : IEmailNotificationServic
     public Task SendPasswordResetEmailAsync(PasswordResetEmail passwordResetEmail, CancellationToken cancellationToken = default) =>
         Record(passwordResetEmail);
 
+    public Task SendAccountDeletedEmailAsync(AccountDeletedEmail accountDeletedEmail, CancellationToken cancellationToken = default) =>
+        Record(accountDeletedEmail);
+
     public Task SendWelcomeEmailAsync(WelcomeEmail welcomeEmail, CancellationToken cancellationToken = default) => Record(welcomeEmail);
 
     public Task SendPasswordChangedEmailAsync(PasswordChangedEmail passwordChangedEmail, CancellationToken cancellationToken = default) =>
