@@ -24,6 +24,14 @@ public interface IEmailNotificationService
     Task SendPasswordChangedEmailAsync(PasswordChangedEmail passwordChangedEmail, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Sends the confirmation that the account was deleted (to the address it had before the deletion).
+    /// </summary>
+    /// <param name="accountDeletedEmail">The account deleted email.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The completed task.</returns>
+    Task SendAccountDeletedEmailAsync(AccountDeletedEmail accountDeletedEmail, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Sends the notification email.
     /// </summary>
     /// <param name="notificationEmail">The notification email.</param>

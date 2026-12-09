@@ -33,6 +33,8 @@ public class OpenApiTests(FunctionalTestWebAppFactory factory) : BaseFunctionalT
             "/api/v1/users/{userId}/two-factor/recovery-codes",
             "/api/v1/users/{userId}/avatar",
             "/api/v1/users/{userId}/profile",
+            "/api/v1/users/me",
+            "/api/v1/users/me/export",
             "/api/v1/users/me/sessions",
             "/api/v1/users/me/sessions/{sessionId}",
             "/api/v1/users/me/sessions/revoke-others",

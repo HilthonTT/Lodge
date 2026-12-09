@@ -27,7 +27,7 @@ internal static class ReviewQueries
             r.comment AS Comment,
             r.created_on_utc AS CreatedOnUtc,
             r.modified_on_utc AS ModifiedOnUtc,
-            u.first_name || ' ' || LEFT(u.last_name, 1) || '.' AS AuthorName,
+            CASE WHEN u.deleted THEN 'Deleted user' ELSE u.first_name || ' ' || LEFT(u.last_name, 1) || '.' END AS AuthorName,
             u.image_id AS AuthorImageId,
             r.host_reply AS HostReply,
             r.host_reply_created_on_utc AS HostReplyCreatedOnUtc,

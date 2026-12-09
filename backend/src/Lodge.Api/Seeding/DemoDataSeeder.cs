@@ -64,9 +64,24 @@ internal sealed partial class DemoDataSeeder(
     {
         await SeedAdminAsync(cancellationToken);
 
-        if (await dbContext.Users.AnyAsync(u => u.Email.Value == DemoEmail, cancellationToken))
+        // Deleted accounts are anonymized (their e-mail address is replaced), so they are not found by e-mail.
+        string[] seededPeople = [DemoEmail, JamieEmail, PriyaEmail, LucasEmail];
+
+        int existingPeople = await dbContext.Users.CountAsync(
+            u => seededPeople.Contains(u.Email.Value),
+            cancellationToken);
+
+        if (existingPeople == seededPeople.Length)
         {
             await UpgradeAsync(cancellationToken);
+            return;
+        }
+
+        // Seeded before, but one of the demo accounts has been deleted since: re-seeding would duplicate the others,
+        // and upgrading needs all of them, so the data is left as it is.
+        if (existingPeople > 0 || await dbContext.Users.AnyAsync(u => u.Email.Value == HostEmail, cancellationToken))
+        {
+            LogSeedingSkipped(logger);
             return;
         }
 
@@ -526,4 +541,9 @@ internal sealed partial class DemoDataSeeder(
         Level = LogLevel.Information,
         Message = "Seeded demo data: {ApartmentCount} apartments, demo user {DemoEmail}")]
     private static partial void LogSeeded(ILogger logger, int apartmentCount, string demoEmail);
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Demo data was not seeded or upgraded: a seeded demo account has been deleted")]
+    private static partial void LogSeedingSkipped(ILogger logger);
 }

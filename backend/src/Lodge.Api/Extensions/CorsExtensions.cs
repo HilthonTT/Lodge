@@ -21,7 +21,7 @@ internal static class CorsExtensions
             .AllowAnyHeader()
             .AllowAnyMethod()
             .AllowCredentials()
-            .WithExposedHeaders("api-supported-versions", "X-Correlation-Id")));
+            .WithExposedHeaders("api-supported-versions", "X-Correlation-Id", "Content-Disposition")));
 
         return services;
     }

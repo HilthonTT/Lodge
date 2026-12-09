@@ -297,7 +297,8 @@ internal static class ExperienceQueries
             SELECT COUNT(*)::int FROM experience_reviews WHERE experience_id = @ExperienceId;
 
             SELECT r.id AS Id, r.rating AS Rating, r.comment AS Comment, r.created_on_utc AS CreatedOnUtc,
-                   g.id AS GuestId, g.first_name AS GuestFirstName, g.image_id AS GuestImageId
+                   g.id AS GuestId, CASE WHEN g.deleted THEN 'Deleted user' ELSE g.first_name END AS GuestFirstName,
+                   g.image_id AS GuestImageId
             FROM experience_reviews AS r
             INNER JOIN users AS g ON g.id = r.guest_id
             WHERE r.experience_id = @ExperienceId
