@@ -648,7 +648,9 @@
       "bookings": "Mes réservations",
       "bookingsDescription": "Payez, annulez ou évaluez vos séjours.",
       "notifications": "Notifications",
-      "notificationsDescription": "Choisissez les mises à jour reçues par e-mail et dans l'application."
+      "notificationsDescription": "Choisissez les mises à jour reçues par e-mail et dans l'application.",
+      "privacy": "Confidentialité et données",
+      "privacyDescription": "Téléchargez une copie de vos données ou supprimez votre compte."
     },
     "personalInfo": {
       "title": "Informations personnelles",
@@ -766,6 +768,53 @@
         "signedOutOthers": "Tous les autres appareils ont été déconnectés",
         "signOutError": "Impossible de déconnecter cet appareil"
       }
+    },
+    "privacy": {
+      "title": "Confidentialité et données",
+      "download": {
+        "title": "Télécharger vos données",
+        "description": "Recevez une copie de votre profil, de vos séjours, expériences, commentaires, messages et autres données personnelles dans un fichier JSON.",
+        "button": "Télécharger mes données",
+        "preparing": "Préparation…",
+        "done": "Votre téléchargement a commencé",
+        "error": "Impossible de préparer vos données"
+      },
+      "delete": {
+        "title": "Supprimer votre compte",
+        "description": "Supprimez définitivement votre compte Lodge et les données personnelles qui y sont liées.",
+        "button": "Supprimer le compte",
+        "dialogTitle": "Supprimer votre compte ?",
+        "dialogDescription": "Cette action est irréversible. Voici ce qui se passera :",
+        "consequenceProfile": "Votre profil, votre photo, vos listes de favoris et vos comptes de connexion associés sont supprimés, et vous êtes déconnecté de tous vos appareils.",
+        "consequenceListings": "Vos annonces et vos expériences sont retirées de Lodge.",
+        "consequenceKept": "Les réservations, paiements, commentaires et messages passés sont conservés pour les autres personnes concernées, et apparaissent comme venant d'« Utilisateur supprimé ».",
+        "consequenceEmail": "Nous enverrons une confirmation à {email}. Vous pourrez vous réinscrire plus tard avec cette adresse.",
+        "passwordLabel": "Mot de passe",
+        "confirmationLabel": "Saisissez votre adresse e-mail pour confirmer",
+        "confirmationRequired": "Saisissez votre adresse e-mail.",
+        "confirmationMismatch": "Cela ne correspond pas à votre adresse e-mail.",
+        "codeLabel": "Code de votre application d'authentification",
+        "codeHint": "Les codes de récupération ne permettent pas de supprimer un compte.",
+        "submit": "Supprimer mon compte",
+        "deleting": "Suppression…",
+        "deleted": "Votre compte a été supprimé",
+        "deletedDescription": "Merci d'avoir fait partie de Lodge.",
+        "blockedTitle": "Vous ne pouvez pas encore supprimer votre compte",
+        "blockers": {
+          "stays": "Vous avez des séjours à venir, en cours ou en attente de l'approbation de l'hôte. Annulez-les ou attendez qu'ils soient terminés.",
+          "experienceBookings": "Vous avez des réservations d'expériences à venir. Annulez-les ou attendez qu'elles aient eu lieu.",
+          "hostedStays": "Des voyageurs ont des séjours à venir ou en cours dans vos annonces. Annulez ces réservations ou attendez qu'ils soient terminés.",
+          "hostedExperienceBookings": "Des voyageurs ont réservé des sessions à venir de vos expériences. Annulez ces sessions ou attendez qu'elles aient eu lieu.",
+          "pendingPayouts": "Des versements sont encore en cours. Vous pourrez supprimer votre compte une fois qu'ils auront été effectués."
+        },
+        "blockerLinks": {
+          "stays": "Voir vos voyages",
+          "experienceBookings": "Voir vos réservations d'expériences",
+          "hostedStays": "Voir les réservations",
+          "hostedExperienceBookings": "Voir vos expériences",
+          "pendingPayouts": "Voir les versements"
+        }
+      }
     }
   },
   "errors": {
@@ -855,7 +904,13 @@
         "invalidRefreshToken": "Votre session a pris fin. Veuillez vous reconnecter.",
         "refreshTokenRequired": "Votre session a pris fin. Veuillez vous reconnecter.",
         "sessionNotFound": "Cet appareil est déjà déconnecté.",
-        "sessionIdRequired": "Choisissez un appareil à déconnecter."
+        "sessionIdRequired": "Choisissez un appareil à déconnecter.",
+        "confirmationMismatch": "Cela ne correspond pas à votre adresse e-mail.",
+        "accountHasUpcomingStays": "Vous ne pouvez pas supprimer votre compte tant que vous avez des séjours à venir.",
+        "accountHasUpcomingExperienceBookings": "Vous ne pouvez pas supprimer votre compte tant que vous avez des réservations d'expériences à venir.",
+        "accountHasUpcomingHostedStays": "Vous ne pouvez pas supprimer votre compte tant que des voyageurs ont des séjours à venir dans vos annonces.",
+        "accountHasUpcomingHostedExperienceBookings": "Vous ne pouvez pas supprimer votre compte tant que des voyageurs ont des réservations à venir pour vos expériences.",
+        "accountHasPendingPayouts": "Vous ne pouvez pas supprimer votre compte tant que des versements sont en cours."
       }
     },
     "page": {

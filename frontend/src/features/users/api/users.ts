@@ -1,6 +1,7 @@
 import type { Http } from "@/lib/api/client";
 import type {
   AvatarResponse,
+  DeleteAccountRequest,
   DisableTwoFactorRequest,
   PublicProfile,
   RecoveryCodesResponse,
@@ -57,4 +58,12 @@ export const usersApi = {
   revokeOtherSessions: (http: Http) =>
     http.post<void>("/users/me/sessions/revoke-others").then(() => undefined),
 
+  deleteAccount: (http: Http, body: DeleteAccountRequest) =>
+    http.delete<void>("/users/me", { data: body }).then(() => undefined),
+
+  /** The user's personal data as a JSON file. */
+  exportData: (http: Http) =>
+    http
+      .get<Blob>("/users/me/export", { responseType: "blob", timeout: 60_000 })
+      .then((r) => ({ blob: r.data, contentDisposition: String(r.headers["content-disposition"] ?? "") })),
 };

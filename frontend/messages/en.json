@@ -648,7 +648,9 @@
       "bookings": "My bookings",
       "bookingsDescription": "Pay for, cancel or review your stays.",
       "notifications": "Notifications",
-      "notificationsDescription": "Choose which updates reach you by e-mail and in the app."
+      "notificationsDescription": "Choose which updates reach you by e-mail and in the app.",
+      "privacy": "Privacy & data",
+      "privacyDescription": "Download a copy of your data or delete your account."
     },
     "personalInfo": {
       "title": "Personal info",
@@ -766,6 +768,53 @@
         "signedOutOthers": "Signed out of all other devices",
         "signOutError": "Couldn't sign that device out"
       }
+    },
+    "privacy": {
+      "title": "Privacy & data",
+      "download": {
+        "title": "Download your data",
+        "description": "Get a copy of your profile, stays, experiences, reviews, messages and other personal data as a JSON file.",
+        "button": "Download my data",
+        "preparing": "Preparing…",
+        "done": "Your download has started",
+        "error": "We couldn't prepare your data"
+      },
+      "delete": {
+        "title": "Delete your account",
+        "description": "Permanently delete your Lodge account and the personal data that comes with it.",
+        "button": "Delete account",
+        "dialogTitle": "Delete your account?",
+        "dialogDescription": "This can't be undone. Here's what happens:",
+        "consequenceProfile": "Your profile, photo, wishlists and connected sign-in accounts are deleted, and you're signed out on every device.",
+        "consequenceListings": "Your listings and experiences are removed from Lodge.",
+        "consequenceKept": "Past bookings, payments, reviews and messages are kept for the other people involved, shown as coming from “Deleted user”.",
+        "consequenceEmail": "We'll send a confirmation to {email}. You can sign up with that address again later.",
+        "passwordLabel": "Password",
+        "confirmationLabel": "Type your email address to confirm",
+        "confirmationRequired": "Type your email address.",
+        "confirmationMismatch": "That doesn't match your email address.",
+        "codeLabel": "Code from your authenticator app",
+        "codeHint": "Recovery codes can't be used to delete an account.",
+        "submit": "Delete my account",
+        "deleting": "Deleting…",
+        "deleted": "Your account has been deleted",
+        "deletedDescription": "Thanks for being part of Lodge.",
+        "blockedTitle": "You can't delete your account yet",
+        "blockers": {
+          "stays": "You have stays that are upcoming, ongoing or waiting for the host's approval. Cancel them or wait until they're over.",
+          "experienceBookings": "You have upcoming experience bookings. Cancel them or wait until they've taken place.",
+          "hostedStays": "Guests have upcoming or ongoing stays at your listings. Cancel those reservations or wait until they're over.",
+          "hostedExperienceBookings": "Guests have booked upcoming sessions of your experiences. Cancel those sessions or wait until they've taken place.",
+          "pendingPayouts": "You still have payouts on the way. You can delete your account once they've been paid out."
+        },
+        "blockerLinks": {
+          "stays": "View your trips",
+          "experienceBookings": "View your experience bookings",
+          "hostedStays": "View reservations",
+          "hostedExperienceBookings": "View your experiences",
+          "pendingPayouts": "View payouts"
+        }
+      }
     }
   },
   "errors": {
@@ -855,7 +904,13 @@
         "invalidRefreshToken": "Your session has ended. Please sign in again.",
         "refreshTokenRequired": "Your session has ended. Please sign in again.",
         "sessionNotFound": "That device is already signed out.",
-        "sessionIdRequired": "Choose a device to sign out."
+        "sessionIdRequired": "Choose a device to sign out.",
+        "confirmationMismatch": "That doesn't match your email address.",
+        "accountHasUpcomingStays": "You can't delete your account while you have upcoming stays.",
+        "accountHasUpcomingExperienceBookings": "You can't delete your account while you have upcoming experience bookings.",
+        "accountHasUpcomingHostedStays": "You can't delete your account while guests have upcoming stays at your listings.",
+        "accountHasUpcomingHostedExperienceBookings": "You can't delete your account while guests have upcoming bookings for your experiences.",
+        "accountHasPendingPayouts": "You can't delete your account while payouts are still on the way."
       }
     },
     "page": {

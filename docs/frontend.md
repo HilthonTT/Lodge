@@ -81,6 +81,9 @@ All three are `SameSite=Lax`, `Path=/`, and `Secure` on HTTPS. Only the Next.js 
 ## Account settings
 
 * **Login & security** (`/settings/login-and-security`): password, two-step verification, connected accounts and **Where you're signed in**, the list of active sessions with device, IP address, last activity and a *This device* badge. Each session can be signed out, or every session except this one, after a confirmation. Changing the password keeps this session and signs out the others.
+* **Privacy & data** (`/settings/privacy`):
+  * **Download your data** fetches `GET /users/me/export` with the bearer token and saves it as `lodge-data-<date>.json`.
+  * **Delete account** opens a dialog that lists what happens, then asks for the password (or, for accounts without one, the e-mail address typed out) and, with 2FA on, an authenticator code. When the API refuses (`409 Account.*`), the dialog explains why and links to the page that resolves it (trips, reservations, experiences or payouts). After deletion the user is signed out and lands on the home page with a confirmation toast.
 
 ## Booking UX
 

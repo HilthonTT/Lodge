@@ -7,7 +7,13 @@ import { useSession } from "@/features/auth/session-provider";
 import { getBrowserHttp } from "@/lib/api/browser";
 import { ApiError } from "@/lib/api/client";
 import { queryKeys } from "@/lib/query-keys";
-import type { DisableTwoFactorRequest, RecoveryCodesResponse, TwoFactorSetupResponse, User } from "@/types/api";
+import type {
+  DeleteAccountRequest,
+  DisableTwoFactorRequest,
+  RecoveryCodesResponse,
+  TwoFactorSetupResponse,
+  User,
+} from "@/types/api";
 
 import { usersApi } from "../api/users";
 
@@ -155,5 +161,44 @@ export function useRevokeOtherSessions() {
   return useMutation<void, ApiError, void>({
     mutationFn: () => usersApi.revokeOtherSessions(getBrowserHttp()),
     onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.users.sessions }),
+  });
+}
+
+/** Deletes the account. The caller signs out afterwards (every session is already revoked). */
+export function useDeleteAccount() {
+  return useMutation<void, ApiError, DeleteAccountRequest>({
+    mutationFn: (body) => usersApi.deleteAccount(getBrowserHttp(), body),
+  });
+}
+
+/** `lodge-data-2026-12-09.json` from the response, or the same pattern with today's date. */
+function exportFileName(contentDisposition: string): string {
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(contentDisposition);
+  if (match?.[1]) return decodeURIComponent(match[1]);
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `lodge-data-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+}
+
+/** Downloads the data export: fetched with the bearer token, then saved through an object URL. */
+export function useExportData() {
+  return useMutation<string, ApiError, void>({
+    mutationFn: async () => {
+      const { blob, contentDisposition } = await usersApi.exportData(getBrowserHttp());
+      const fileName = exportFileName(contentDisposition);
+      const url = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        document.body.append(link);
+        link.click();
+        link.remove();
+      } finally {
+        // Give the browser a moment to start the download before releasing the blob.
+        window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      }
+      return fileName;
+    },
   });
 }

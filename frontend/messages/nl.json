@@ -648,7 +648,9 @@
       "bookings": "Mijn boekingen",
       "bookingsDescription": "Betaal, annuleer of beoordeel je verblijven.",
       "notifications": "Meldingen",
-      "notificationsDescription": "Kies welke updates je per e-mail en in de app ontvangt."
+      "notificationsDescription": "Kies welke updates je per e-mail en in de app ontvangt.",
+      "privacy": "Privacy en gegevens",
+      "privacyDescription": "Download een kopie van je gegevens of verwijder je account."
     },
     "personalInfo": {
       "title": "Persoonlijke gegevens",
@@ -766,6 +768,53 @@
         "signedOutOthers": "Uitgelogd op alle andere apparaten",
         "signOutError": "Uitloggen op dat apparaat is niet gelukt"
       }
+    },
+    "privacy": {
+      "title": "Privacy en gegevens",
+      "download": {
+        "title": "Je gegevens downloaden",
+        "description": "Ontvang een kopie van je profiel, verblijven, belevenissen, beoordelingen, berichten en andere persoonsgegevens als JSON-bestand.",
+        "button": "Mijn gegevens downloaden",
+        "preparing": "Bezig met voorbereiden…",
+        "done": "Je download is gestart",
+        "error": "We konden je gegevens niet klaarzetten"
+      },
+      "delete": {
+        "title": "Je account verwijderen",
+        "description": "Verwijder je Lodge-account en de bijbehorende persoonsgegevens definitief.",
+        "button": "Account verwijderen",
+        "dialogTitle": "Je account verwijderen?",
+        "dialogDescription": "Dit kan niet ongedaan worden gemaakt. Dit gebeurt er:",
+        "consequenceProfile": "Je profiel, foto, verlanglijsten en gekoppelde inlogaccounts worden verwijderd en je wordt op alle apparaten uitgelogd.",
+        "consequenceListings": "Je advertenties en belevenissen worden van Lodge gehaald.",
+        "consequenceKept": "Eerdere boekingen, betalingen, beoordelingen en berichten blijven bewaard voor de andere betrokkenen, met „Verwijderde gebruiker” als afzender.",
+        "consequenceEmail": "We sturen een bevestiging naar {email}. Je kunt je later opnieuw registreren met dat adres.",
+        "passwordLabel": "Wachtwoord",
+        "confirmationLabel": "Typ je e-mailadres ter bevestiging",
+        "confirmationRequired": "Typ je e-mailadres.",
+        "confirmationMismatch": "Dat komt niet overeen met je e-mailadres.",
+        "codeLabel": "Code uit je authenticator-app",
+        "codeHint": "Herstelcodes kun je niet gebruiken om een account te verwijderen.",
+        "submit": "Mijn account verwijderen",
+        "deleting": "Bezig met verwijderen…",
+        "deleted": "Je account is verwijderd",
+        "deletedDescription": "Bedankt dat je deel uitmaakte van Lodge.",
+        "blockedTitle": "Je kunt je account nog niet verwijderen",
+        "blockers": {
+          "stays": "Je hebt verblijven die binnenkort beginnen, nu lopen of wachten op goedkeuring van de host. Annuleer ze of wacht tot ze voorbij zijn.",
+          "experienceBookings": "Je hebt komende boekingen voor belevenissen. Annuleer ze of wacht tot ze hebben plaatsgevonden.",
+          "hostedStays": "Gasten hebben komende of lopende verblijven in je advertenties. Annuleer die reserveringen of wacht tot ze voorbij zijn.",
+          "hostedExperienceBookings": "Gasten hebben komende sessies van je belevenissen geboekt. Annuleer die sessies of wacht tot ze hebben plaatsgevonden.",
+          "pendingPayouts": "Er zijn nog uitbetalingen onderweg naar je. Je kunt je account verwijderen zodra ze zijn uitbetaald."
+        },
+        "blockerLinks": {
+          "stays": "Je reizen bekijken",
+          "experienceBookings": "Je boekingen voor belevenissen bekijken",
+          "hostedStays": "Reserveringen bekijken",
+          "hostedExperienceBookings": "Je belevenissen bekijken",
+          "pendingPayouts": "Uitbetalingen bekijken"
+        }
+      }
     }
   },
   "errors": {
@@ -855,7 +904,13 @@
         "invalidRefreshToken": "Je sessie is beëindigd. Log opnieuw in.",
         "refreshTokenRequired": "Je sessie is beëindigd. Log opnieuw in.",
         "sessionNotFound": "Dat apparaat is al uitgelogd.",
-        "sessionIdRequired": "Kies een apparaat om uit te loggen."
+        "sessionIdRequired": "Kies een apparaat om uit te loggen.",
+        "confirmationMismatch": "Dat komt niet overeen met je e-mailadres.",
+        "accountHasUpcomingStays": "Je kunt je account niet verwijderen zolang je komende verblijven hebt.",
+        "accountHasUpcomingExperienceBookings": "Je kunt je account niet verwijderen zolang je komende boekingen voor belevenissen hebt.",
+        "accountHasUpcomingHostedStays": "Je kunt je account niet verwijderen zolang gasten komende verblijven in je advertenties hebben.",
+        "accountHasUpcomingHostedExperienceBookings": "Je kunt je account niet verwijderen zolang gasten komende boekingen voor je belevenissen hebben.",
+        "accountHasPendingPayouts": "Je kunt je account niet verwijderen zolang er nog uitbetalingen onderweg zijn."
       }
     },
     "page": {

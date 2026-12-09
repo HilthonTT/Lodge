@@ -524,6 +524,16 @@ export type SignInSession = {
   isCurrent: boolean;
 };
 
+/**
+ * DELETE /users/me. Accounts with a password send `password`, social-only accounts type their e-mail
+ * address into `confirmation`; with 2FA on, `code` (authenticator app, no recovery codes) is also required.
+ */
+export type DeleteAccountRequest = {
+  password?: string | null;
+  code?: string | null;
+  confirmation?: string | null;
+};
+
 export type RegisterRequest = {
   firstName: string;
   lastName: string;
