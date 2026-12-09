@@ -691,11 +691,7 @@
       "confirmPassword": "Confirm new password",
       "updatePassword": "Update password",
       "changed": "Password changed",
-      "changedDescription": "Please sign in with your new password.",
-      "currentSession": "Current session",
-      "signedInAs": "Signed in as {email}",
-      "expiresAt": "expires at {time}",
-      "signOut": "Sign out",
+      "changedDescription": "You're still signed in here. Every other device was signed out.",
       "noPasswordValue": "You sign in with a connected account. Set a password to also sign in with your email.",
       "setPassword": "Set a password",
       "setPasswordDescription": "We'll email {email} a link to choose a password. The link is valid for 1 hour.",
@@ -746,6 +742,29 @@
         "currentPassword": "Current password",
         "disableSubmit": "Turn off",
         "disabled": "Two-step verification is off"
+      },
+      "sessions": {
+        "title": "Where you're signed in",
+        "description": "Browsers and devices signed in to your account. Don't recognise one? Sign it out and change your password.",
+        "loading": "Loading devices",
+        "loadError": "We couldn't load your devices",
+        "thisDevice": "This device",
+        "lastActive": "Last active {time}",
+        "signedInOn": "Signed in {date}",
+        "ipAddress": "IP {address}",
+        "signOut": "Sign out",
+        "signOutOthers": "Sign out of all other devices",
+        "onlyThisDevice": "You're not signed in anywhere else.",
+        "signOutTitle": "Sign out of {device}?",
+        "signOutDescription": "Whoever uses Lodge there will have to sign in again.",
+        "signOutCurrentTitle": "Sign out of this device?",
+        "signOutCurrentDescription": "You'll have to sign in again to use your account in this browser.",
+        "signOutOthersTitle": "Sign out of all other devices?",
+        "signOutOthersDescription": "{count, plural, one {# other browser or device} other {# other browsers and devices}} will have to sign in again. You stay signed in here.",
+        "signOutConfirm": "Sign out",
+        "signedOut": "Signed out of {device}",
+        "signedOutOthers": "Signed out of all other devices",
+        "signOutError": "Couldn't sign that device out"
       }
     }
   },
@@ -832,7 +851,11 @@
         "experienceNotEnoughSpots": "There aren't enough spots left on this date. Pick fewer guests or another date.",
         "experienceSessionStarted": "This session has already started. Pick another date.",
         "experienceNotCancellable": "This booking can no longer be cancelled.",
-        "experienceAlreadyReviewed": "You've already reviewed this experience."
+        "experienceAlreadyReviewed": "You've already reviewed this experience.",
+        "invalidRefreshToken": "Your session has ended. Please sign in again.",
+        "refreshTokenRequired": "Your session has ended. Please sign in again.",
+        "sessionNotFound": "That device is already signed out.",
+        "sessionIdRequired": "Choose a device to sign out."
       }
     },
     "page": {

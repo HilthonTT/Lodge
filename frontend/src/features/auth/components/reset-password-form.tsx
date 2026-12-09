@@ -43,7 +43,7 @@ export function ResetPasswordForm() {
       await reset.mutateAsync({ token, password });
       toast.success(t("success"), { description: t("successDescription") });
       // A changed password should be used right away, also by someone who was signed in.
-      if (isAuthenticated) signOut({ redirectTo: "/login" });
+      if (isAuthenticated) void signOut({ redirectTo: "/login" });
       else router.replace("/login");
     } catch {
       // Rendered below via reset.error

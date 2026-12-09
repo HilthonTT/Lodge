@@ -4,6 +4,7 @@ import type {
   DisableTwoFactorRequest,
   PublicProfile,
   RecoveryCodesResponse,
+  SignInSession,
   TwoFactorSetupResponse,
   UpdateUserRequest,
   User,
@@ -46,4 +47,14 @@ export const usersApi = {
     http
       .post<RecoveryCodesResponse>(`${userPath(userId)}/two-factor/recovery-codes`, { code })
       .then((r) => r.data),
+
+  /** Where the user is signed in, most recently used first. */
+  sessions: (http: Http) => http.get<SignInSession[]>("/users/me/sessions").then((r) => r.data),
+
+  revokeSession: (http: Http, sessionId: string) =>
+    http.delete<void>(`/users/me/sessions/${encodeURIComponent(sessionId)}`).then(() => undefined),
+
+  revokeOtherSessions: (http: Http) =>
+    http.post<void>("/users/me/sessions/revoke-others").then(() => undefined),
+
 };

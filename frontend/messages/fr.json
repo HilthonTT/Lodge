@@ -691,11 +691,7 @@
       "confirmPassword": "Confirmer le nouveau mot de passe",
       "updatePassword": "Modifier le mot de passe",
       "changed": "Mot de passe modifié",
-      "changedDescription": "Veuillez vous reconnecter avec votre nouveau mot de passe.",
-      "currentSession": "Session en cours",
-      "signedInAs": "Connecté en tant que {email}",
-      "expiresAt": "expire à {time}",
-      "signOut": "Se déconnecter",
+      "changedDescription": "Vous restez connecté ici. Tous vos autres appareils ont été déconnectés.",
       "noPasswordValue": "Vous vous connectez avec un compte associé. Définissez un mot de passe pour pouvoir aussi vous connecter avec votre adresse e-mail.",
       "setPassword": "Définir un mot de passe",
       "setPasswordDescription": "Nous enverrons à {email} un lien pour choisir un mot de passe. Il est valable 1 heure.",
@@ -746,6 +742,29 @@
         "currentPassword": "Mot de passe actuel",
         "disableSubmit": "Désactiver",
         "disabled": "La validation en deux étapes est désactivée"
+      },
+      "sessions": {
+        "title": "Où vous êtes connecté",
+        "description": "Les navigateurs et appareils connectés à votre compte. Vous ne reconnaissez pas l'un d'eux ? Déconnectez-le et changez votre mot de passe.",
+        "loading": "Chargement des appareils",
+        "loadError": "Impossible de charger vos appareils",
+        "thisDevice": "Cet appareil",
+        "lastActive": "Dernière activité {time}",
+        "signedInOn": "Connecté le {date}",
+        "ipAddress": "IP {address}",
+        "signOut": "Se déconnecter",
+        "signOutOthers": "Se déconnecter de tous les autres appareils",
+        "onlyThisDevice": "Vous n'êtes connecté nulle part ailleurs.",
+        "signOutTitle": "Déconnecter {device} ?",
+        "signOutDescription": "La personne qui utilise Lodge sur cet appareil devra se reconnecter.",
+        "signOutCurrentTitle": "Se déconnecter de cet appareil ?",
+        "signOutCurrentDescription": "Vous devrez vous reconnecter pour utiliser votre compte dans ce navigateur.",
+        "signOutOthersTitle": "Se déconnecter de tous les autres appareils ?",
+        "signOutOthersDescription": "{count, plural, one {# autre navigateur ou appareil devra} other {# autres navigateurs et appareils devront}} se reconnecter. Vous restez connecté ici.",
+        "signOutConfirm": "Déconnecter",
+        "signedOut": "{device} a été déconnecté",
+        "signedOutOthers": "Tous les autres appareils ont été déconnectés",
+        "signOutError": "Impossible de déconnecter cet appareil"
       }
     }
   },
@@ -832,7 +851,11 @@
         "experienceNotEnoughSpots": "Il ne reste pas assez de places à cette date. Choisissez moins de voyageurs ou une autre date.",
         "experienceSessionStarted": "Cette séance a déjà commencé. Choisissez une autre date.",
         "experienceNotCancellable": "Cette réservation ne peut plus être annulée.",
-        "experienceAlreadyReviewed": "Vous avez déjà évalué cette expérience."
+        "experienceAlreadyReviewed": "Vous avez déjà évalué cette expérience.",
+        "invalidRefreshToken": "Votre session a pris fin. Veuillez vous reconnecter.",
+        "refreshTokenRequired": "Votre session a pris fin. Veuillez vous reconnecter.",
+        "sessionNotFound": "Cet appareil est déjà déconnecté.",
+        "sessionIdRequired": "Choisissez un appareil à déconnecter."
       }
     },
     "page": {

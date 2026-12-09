@@ -474,13 +474,18 @@ export type PublicProfile = {
   guestReviews: GuestReview[];
 };
 
-export type TokenResponse = { token: string };
+/** A sign-in session's tokens. `refreshToken` rotates: every refresh returns a new one. */
+export type TokenResponse = { token: string; refreshToken: string; expiresOnUtc: string };
 
 export type LoginRequest = { email: string; password: string };
 
-/** Without 2FA `token` is set; with 2FA `token` is null and `twoFactorToken` is set (valid 5 minutes). */
+/**
+ * Without 2FA the tokens are set; with 2FA they are null and `twoFactorToken` is set (valid 5 minutes).
+ */
 export type LoginResponse = {
   token: string | null;
+  refreshToken: string | null;
+  expiresOnUtc: string | null;
   requiresTwoFactor: boolean;
   twoFactorToken: string | null;
 };
@@ -503,6 +508,21 @@ export type RecoveryCodesResponse = { recoveryCodes: string[] };
 export type DisableTwoFactorRequest = { password: string | null; code: string };
 
 export type AvatarResponse = { avatarUrl: string };
+
+/** GET /users/me/sessions: a browser or app the user is signed in on. */
+export type SignInSession = {
+  id: string;
+  /** Readable summary of the user agent, e.g. "Chrome on Windows" or "Unknown device". */
+  device: string;
+  userAgent: string | null;
+  /** Address of the last sign-in or refresh. */
+  ipAddress: string | null;
+  createdOnUtc: string;
+  lastUsedOnUtc: string;
+  expiresOnUtc: string;
+  /** The session of the token that made the request. */
+  isCurrent: boolean;
+};
 
 export type RegisterRequest = {
   firstName: string;

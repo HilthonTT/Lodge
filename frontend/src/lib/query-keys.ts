@@ -58,6 +58,7 @@ export const queryKeys = {
   },
   users: {
     me: ["users", "me"] as const,
+    sessions: ["users", "me", "sessions"] as const,
     profile: (userId: string) => ["users", userId, "profile"] as const,
   },
   messaging: {

@@ -691,11 +691,7 @@
       "confirmPassword": "Bevestig je nieuwe wachtwoord",
       "updatePassword": "Wachtwoord wijzigen",
       "changed": "Wachtwoord gewijzigd",
-      "changedDescription": "Log in met je nieuwe wachtwoord.",
-      "currentSession": "Huidige sessie",
-      "signedInAs": "Ingelogd als {email}",
-      "expiresAt": "verloopt om {time}",
-      "signOut": "Uitloggen",
+      "changedDescription": "Je blijft hier ingelogd. Op alle andere apparaten ben je uitgelogd.",
       "noPasswordValue": "Je logt in met een gekoppeld account. Stel een wachtwoord in om ook met je e-mailadres in te loggen.",
       "setPassword": "Wachtwoord instellen",
       "setPasswordDescription": "We mailen {email} een link om een wachtwoord te kiezen. De link is 1 uur geldig.",
@@ -746,6 +742,29 @@
         "currentPassword": "Huidig wachtwoord",
         "disableSubmit": "Uitzetten",
         "disabled": "Verificatie in twee stappen staat uit"
+      },
+      "sessions": {
+        "title": "Waar je bent ingelogd",
+        "description": "Browsers en apparaten die zijn ingelogd op je account. Herken je er een niet? Log die uit en wijzig je wachtwoord.",
+        "loading": "Apparaten laden",
+        "loadError": "We konden je apparaten niet laden",
+        "thisDevice": "Dit apparaat",
+        "lastActive": "Laatst actief {time}",
+        "signedInOn": "Ingelogd op {date}",
+        "ipAddress": "IP {address}",
+        "signOut": "Uitloggen",
+        "signOutOthers": "Uitloggen op alle andere apparaten",
+        "onlyThisDevice": "Je bent nergens anders ingelogd.",
+        "signOutTitle": "Uitloggen op {device}?",
+        "signOutDescription": "Wie Lodge daar gebruikt, moet opnieuw inloggen.",
+        "signOutCurrentTitle": "Uitloggen op dit apparaat?",
+        "signOutCurrentDescription": "Je moet opnieuw inloggen om je account in deze browser te gebruiken.",
+        "signOutOthersTitle": "Uitloggen op alle andere apparaten?",
+        "signOutOthersDescription": "{count, plural, one {# andere browser of apparaat moet} other {# andere browsers en apparaten moeten}} opnieuw inloggen. Hier blijf je ingelogd.",
+        "signOutConfirm": "Uitloggen",
+        "signedOut": "Uitgelogd op {device}",
+        "signedOutOthers": "Uitgelogd op alle andere apparaten",
+        "signOutError": "Uitloggen op dat apparaat is niet gelukt"
       }
     }
   },
@@ -832,7 +851,11 @@
         "experienceNotEnoughSpots": "Er zijn niet genoeg plekken meer op deze datum. Kies minder gasten of een andere datum.",
         "experienceSessionStarted": "Deze sessie is al begonnen. Kies een andere datum.",
         "experienceNotCancellable": "Deze boeking kan niet meer geannuleerd worden.",
-        "experienceAlreadyReviewed": "Je hebt deze belevenis al beoordeeld."
+        "experienceAlreadyReviewed": "Je hebt deze belevenis al beoordeeld.",
+        "invalidRefreshToken": "Je sessie is beëindigd. Log opnieuw in.",
+        "refreshTokenRequired": "Je sessie is beëindigd. Log opnieuw in.",
+        "sessionNotFound": "Dat apparaat is al uitgelogd.",
+        "sessionIdRequired": "Kies een apparaat om uit te loggen."
       }
     },
     "page": {

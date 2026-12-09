@@ -79,10 +79,13 @@ export function useDeleteAvatar() {
   });
 }
 
+/** Changing the password signs out every other session; this one stays. */
 export function useChangePassword() {
   const { session } = useSession();
+  const queryClient = useQueryClient();
   return useMutation<void, ApiError, { currentPassword: string; password: string }>({
     mutationFn: (body) => usersApi.changePassword(getBrowserHttp(), requireUser(session?.userId), body),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.users.sessions }),
   });
 }
 
@@ -125,5 +128,32 @@ export function useRegenerateRecoveryCodes() {
   const { session } = useSession();
   return useMutation<RecoveryCodesResponse, ApiError, string>({
     mutationFn: (code) => usersApi.regenerateRecoveryCodes(getBrowserHttp(), requireUser(session?.userId), code),
+  });
+}
+
+/** Where the user is signed in (GET /users/me/sessions). */
+export function useSignInSessions() {
+  const { session } = useSession();
+  return useQuery({
+    queryKey: queryKeys.users.sessions,
+    queryFn: () => usersApi.sessions(getBrowserHttp()),
+    enabled: session !== null,
+  });
+}
+
+/** Signs one session out. For this browser's own session use `signOut()` instead. */
+export function useRevokeSession() {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (sessionId) => usersApi.revokeSession(getBrowserHttp(), sessionId),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.users.sessions }),
+  });
+}
+
+export function useRevokeOtherSessions() {
+  const queryClient = useQueryClient();
+  return useMutation<void, ApiError, void>({
+    mutationFn: () => usersApi.revokeOtherSessions(getBrowserHttp()),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: queryKeys.users.sessions }),
   });
 }
