@@ -42,20 +42,32 @@ public abstract class BaseFunctionalTest(FunctionalTestWebAppFactory factory)
     /// </summary>
     protected async Task<(HttpClient Client, Guid UserId, string Email)> RegisterAsync(bool verifyEmail = true)
     {
+        (HttpClient client, Guid userId, string email, _) = await RegisterWithTokensAsync(verifyEmail);
+
+        return (client, userId, email);
+    }
+
+    /// <summary>
+    /// Registers a new user; also returns the e-mail address and the tokens of the new session.
+    /// </summary>
+    protected async Task<(HttpClient Client, Guid UserId, string Email, TokenResponse Tokens)> RegisterWithTokensAsync(
+        bool verifyEmail = true)
+    {
         string email = $"{Guid.NewGuid():N}@lodge.test";
         var request = new RegisterRequest("First", "Last", email, Password);
 
         HttpResponseMessage response = await HttpClient.PostAsJsonAsync("api/v1/authentication/register", request);
         response.EnsureSuccessStatusCode();
 
-        (HttpClient client, Guid userId) = Authenticate(await response.GetTokenAsync());
+        TokenResponse tokens = await response.GetTokenAsync();
+        (HttpClient client, Guid userId) = Authenticate(tokens);
 
         if (verifyEmail)
         {
             await VerifyEmailAsync(email);
         }
 
-        return (client, userId, email);
+        return (client, userId, email, tokens);
     }
 
     /// <summary>

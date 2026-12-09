@@ -319,7 +319,12 @@ stateDiagram-v2
 
 ## Security
 
-* **Authentication.** Access tokens are stateless JWTs (HMAC-SHA256), validated for issuer, audience, lifetime (30 s clock skew) and signature. Each token carries `role` (`Guest` or `Admin`) and `emailVerified`. Admin-only endpoints use an `Admin` authorization policy.
+* **Authentication.** Access tokens are JWTs (HMAC-SHA256), validated for issuer, audience, lifetime (30 s clock skew) and signature. Each token carries `role` (`Guest` or `Admin`), `emailVerified` and `sid` (its session). Admin-only endpoints use an `Admin` authorization policy.
+* **Sessions and refresh tokens.**
+  * Every sign-in creates a `UserSession` row (`user_sessions`) with the SHA-256 hash of a random refresh token, the user agent and the IP address (the last `X-Forwarded-For` entry, which the gateway sets, else the remote address). The raw refresh token is only returned to the client.
+  * Refreshing **rotates** the token (a new hash on the same session) and slides the expiry (`Sessions:RefreshTokenLifetimeInDays`, 30 by default). A rotated token is simply unknown afterwards. Two concurrent refreshes with the same token are serialized by the row's `xmin` concurrency token: the loser gets `Authentication.InvalidRefreshToken`.
+  * Revoking a session (logout, signing out a device or every other device, changing the password, which keeps the current session, resetting the password) sets `revoked_on_utc` **and** adds the session id to a Redis set (`revoked-session:{id}`, kept for the access token lifetime plus the clock skew). `JwtBearerEvents.OnTokenValidated` rejects tokens whose `sid` is in that set, so revocation takes effect immediately instead of at token expiry. If Redis cannot be reached, the check fails open (logged), and the refresh token is still revoked in the database.
+  * Session ownership is checked in the handlers: revoking another user's session answers `404 Session.NotFound`.
 * **E-mail verification.**
   * New accounts start unverified. Verification and password reset tokens are random, URL-safe and stored only as hashes.
   * The tokens are single-use and expire after 24 h and 1 h respectively.

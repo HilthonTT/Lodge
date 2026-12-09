@@ -1,5 +1,6 @@
 using Lodge.Application.Abstractions.Authentication;
 using Lodge.Application.Abstractions.Cryptography;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Application.Users.ChangePassword;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
@@ -22,6 +23,7 @@ public class ChangePasswordCommandTests
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IPasswordHasher _passwordHasher = Substitute.For<IPasswordHasher>();
     private readonly IPasswordHashChecker _passwordHashChecker = Substitute.For<IPasswordHashChecker>();
+    private readonly ISessionService _sessionService = Substitute.For<ISessionService>();
     private readonly ChangePasswordCommandHandler _handler;
 
     public ChangePasswordCommandTests()
@@ -34,7 +36,8 @@ public class ChangePasswordCommandTests
             _userIdentifierProvider,
             _userRepository,
             _passwordHasher,
-            _passwordHashChecker);
+            _passwordHashChecker,
+            _sessionService);
     }
 
     [Fact]
@@ -58,6 +61,7 @@ public class ChangePasswordCommandTests
 
         result.IsSuccess.Should().BeTrue();
         _user.VerifyPasswordHash(NewPassword, new HashEqualsChecker("new-hash")).Should().BeTrue();
+        await _sessionService.Received(1).RevokeAllAsync(_user.Id, _userIdentifierProvider.SessionId, Arg.Any<CancellationToken>());
     }
 
     [Fact]

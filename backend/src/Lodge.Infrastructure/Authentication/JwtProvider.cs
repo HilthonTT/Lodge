@@ -11,13 +11,15 @@ namespace Lodge.Infrastructure.Authentication;
 
 /// <summary>
 /// Issues the access tokens. The custom claim names (<c>userId</c>, <c>email</c>, <c>name</c>, <c>imageId</c>,
-/// <c>role</c>, <c>emailVerified</c>) are part of the contract with the frontend. <c>role</c> is <c>"Guest"</c> or
-/// <c>"Admin"</c>; <c>emailVerified</c> is <c>"true"</c> or <c>"false"</c>.
+/// <c>role</c>, <c>emailVerified</c>, <c>sid</c>) are part of the contract with the frontend. <c>role</c> is
+/// <c>"Guest"</c> or <c>"Admin"</c>; <c>emailVerified</c> is <c>"true"</c> or <c>"false"</c>; <c>sid</c> is the
+/// identifier of the sign-in session.
 /// </summary>
 internal sealed class JwtProvider(IDateTimeProvider dateTimeProvider, IOptions<JwtOptions> options) : IJwtProvider
 {
     internal const string UserIdClaim = "userId";
     internal const string NameClaim = "name";
+    internal const string SessionIdClaim = JwtRegisteredClaimNames.Sid;
     internal const string RoleClaim = AuthorizationPolicies.RoleClaimType;
     internal const string EmailVerifiedClaim = AuthorizationPolicies.EmailVerifiedClaimType;
     internal const string PurposeClaim = "purpose";
@@ -27,11 +29,14 @@ internal sealed class JwtProvider(IDateTimeProvider dateTimeProvider, IOptions<J
 
     private static readonly JsonWebTokenHandler TokenHandler = new();
 
-    public string Create(User user)
+    public AccessToken Create(User user, Guid sessionId)
     {
+        ArgumentNullException.ThrowIfNull(user);
+
         JwtOptions jwtOptions = options.Value;
 
         DateTime utcNow = dateTimeProvider.UtcNow;
+        DateTime expiresOnUtc = utcNow.AddMinutes(jwtOptions.TokenExpirationInMinutes);
 
         var tokenDescriptor = new SecurityTokenDescriptor
         {
@@ -39,7 +44,7 @@ internal sealed class JwtProvider(IDateTimeProvider dateTimeProvider, IOptions<J
             Audience = jwtOptions.Audience,
             IssuedAt = utcNow,
             NotBefore = utcNow,
-            Expires = utcNow.AddMinutes(jwtOptions.TokenExpirationInMinutes),
+            Expires = expiresOnUtc,
             SigningCredentials = CreateSigningCredentials(jwtOptions),
             Subject = new ClaimsIdentity(
             [
@@ -51,10 +56,11 @@ internal sealed class JwtProvider(IDateTimeProvider dateTimeProvider, IOptions<J
                 new Claim("imageId", user.ImageId?.ToString() ?? string.Empty),
                 new Claim(RoleClaim, user.Role.ToString()),
                 new Claim(EmailVerifiedClaim, user.IsEmailVerified ? "true" : "false"),
+                new Claim(SessionIdClaim, sessionId.ToString()),
             ]),
         };
 
-        return TokenHandler.CreateToken(tokenDescriptor);
+        return new AccessToken(TokenHandler.CreateToken(tokenDescriptor), expiresOnUtc);
     }
 
     public string CreateTwoFactorChallenge(User user)

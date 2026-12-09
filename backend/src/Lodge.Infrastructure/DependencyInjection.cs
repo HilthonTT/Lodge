@@ -87,6 +87,8 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordHashChecker>(sp => sp.GetRequiredService<PasswordHasher>());
         services.AddSingleton<IJwtProvider, JwtProvider>();
         services.AddScoped<IUserIdentifierProvider, UserIdentifierProvider>();
+        services.AddScoped<IClientInfoProvider, HttpClientInfoProvider>();
+        services.AddSingleton<IRevokedSessionStore, RevokedSessionStore>();
 
         // Two-factor authentication. The Data Protection key ring is persisted by the persistence layer.
         services.AddSingleton<ITotpProvider, TotpProvider>();

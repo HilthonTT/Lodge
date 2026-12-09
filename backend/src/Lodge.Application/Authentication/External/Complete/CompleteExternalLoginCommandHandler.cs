@@ -1,5 +1,7 @@
 using Lodge.Application.Abstractions.Authentication;
 using Lodge.Application.Abstractions.Messaging;
+using Lodge.Application.Authentication.Sessions;
+using Lodge.Contracts.Authentication;
 using Lodge.Application.Core.Errors;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
@@ -19,7 +21,8 @@ internal sealed class CompleteExternalLoginCommandHandler(
     IExternalLoginRepository externalLoginRepository,
     IUserRepository userRepository,
     IJwtProvider jwtProvider,
-    IDateTimeProvider dateTimeProvider) : ICommandHandler<CompleteExternalLoginCommand, ExternalLoginResult>
+    IDateTimeProvider dateTimeProvider,
+    ISessionService sessionService) : ICommandHandler<CompleteExternalLoginCommand, ExternalLoginResult>
 {
     private const string AccessDeniedError = "access_denied";
 
@@ -57,9 +60,14 @@ internal sealed class CompleteExternalLoginCommandHandler(
         User user = userResult.Value;
         string returnUrl = callbackResult.Value.ReturnUrl;
 
-        return user.TwoFactorEnabled
-            ? new ExternalLoginResult(null, jwtProvider.CreateTwoFactorChallenge(user), returnUrl)
-            : new ExternalLoginResult(jwtProvider.Create(user), null, returnUrl);
+        if (user.TwoFactorEnabled)
+        {
+            return new ExternalLoginResult(null, null, jwtProvider.CreateTwoFactorChallenge(user), returnUrl);
+        }
+
+        TokenResponse tokens = sessionService.Start(user);
+
+        return new ExternalLoginResult(tokens.Token, tokens.RefreshToken, null, returnUrl);
     }
 
     private async Task<Result<User>> ResolveUserAsync(ExternalIdentity identity, CancellationToken cancellationToken)

@@ -1,6 +1,7 @@
 ﻿using Lodge.Application.Abstractions.Authentication;
 using Lodge.Application.Abstractions.Cryptography;
 using Lodge.Application.Abstractions.Messaging;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
 
@@ -10,7 +11,8 @@ internal sealed class ChangePasswordCommandHandler(
     IUserIdentifierProvider userIdentifierProvider,
     IUserRepository userRepository,
     IPasswordHasher passwordHasher,
-    IPasswordHashChecker passwordHashChecker) : ICommandHandler<ChangePasswordCommand>
+    IPasswordHashChecker passwordHashChecker,
+    ISessionService sessionService) : ICommandHandler<ChangePasswordCommand>
 {
     public async Task<Result> Handle(ChangePasswordCommand request, CancellationToken cancellationToken)
     {
@@ -52,6 +54,9 @@ internal sealed class ChangePasswordCommandHandler(
         }
 
         user.ChangePassword(passwordHasher.HashPassword(passwordResult.Value));
+
+        // Every other signed-in device has to sign in again with the new password; this one stays signed in.
+        await sessionService.RevokeAllAsync(user.Id, userIdentifierProvider.SessionId, cancellationToken);
 
         return Result.Success();
     }

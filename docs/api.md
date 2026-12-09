@@ -56,8 +56,18 @@ Access tokens are HMAC-SHA256 JWTs. They expire after `Jwt:TokenExpirationInMinu
 * `email`, `name`, `imageId`
 * `role`: `Guest` or `Admin`
 * `emailVerified`: `"true"` or `"false"`. This is a snapshot taken when the token was issued.
+* `sid`: the id of the sign-in session the token belongs to.
 
-Call `POST /authentication/refresh-token` to get fresh claims, for example after verifying the e-mail address or changing the avatar.
+Every sign-in (register, login, 2FA login, social login) starts a **session** and returns a token pair:
+
+```text
+TokenResponse: { token, refreshToken, expiresOnUtc }
+```
+
+* `token` is the access token and `expiresOnUtc` is when it expires.
+* `refreshToken` is an opaque, URL-safe random string. Only its SHA-256 hash is stored. It stays valid for `Sessions:RefreshTokenLifetimeInDays` days (30 by default) after it was **last used** (sliding expiry).
+* `POST /authentication/refresh-token` with `{ refreshToken }` returns a new pair with fresh claims (for example after verifying the e-mail address or changing the avatar). It **rotates** the refresh token: the old one stops working, and the session (`sid`) stays the same. No access token is needed, so this also works after the access token has expired.
+* Signing out (logout, revoking a session, changing or resetting the password) revokes the session. Its refresh token stops working immediately, and its access tokens are rejected with `401` (revoked session ids are kept in Redis until every access token they issued has expired).
 
 ### Paging
 
@@ -145,10 +155,11 @@ The tables below list the important error codes for each section. The OpenAPI do
 
 | Method | Route | Auth | Body | Notes |
 | --- | --- | --- | --- | --- |
-| POST | `/authentication/register` | — | `{ firstName, lastName, email, password }` | `200 { token }`. The account starts **unverified**, and a verification e-mail is sent. |
-| POST | `/authentication/login` | — | `{ email, password }` | `200 { token, requiresTwoFactor, twoFactorToken }`; see below. |
-| POST | `/authentication/login/two-factor` | — | `{ twoFactorToken, code?, recoveryCode? }` | Send either `code` (TOTP) or `recoveryCode`. Returns `200 { token }`. |
-| POST | `/authentication/refresh-token` | User | — | `200 { token }` with the current claims. |
+| POST | `/authentication/register` | — | `{ firstName, lastName, email, password }` | `200 TokenResponse`. The account starts **unverified**, and a verification e-mail is sent. |
+| POST | `/authentication/login` | — | `{ email, password }` | `200 { token, refreshToken, expiresOnUtc, requiresTwoFactor, twoFactorToken }`; see below. |
+| POST | `/authentication/login/two-factor` | — | `{ twoFactorToken, code?, recoveryCode? }` | Send either `code` (TOTP) or `recoveryCode`. Returns `200 TokenResponse`. |
+| POST | `/authentication/refresh-token` | — | `{ refreshToken }` | `200 TokenResponse` with the current claims and a **new** refresh token (see [Tokens](#tokens)). An unknown, rotated, revoked or expired refresh token, gives `400 Authentication.InvalidRefreshToken`: sign in again. |
+| POST | `/authentication/logout` | — (Optional) | `{ refreshToken? }` | Always `204`. Revokes the session of `refreshToken`; without one, the session of the bearer token (if any). Unknown or already revoked tokens are ignored. |
 | POST | `/authentication/verify-email` | — | `{ token }` | `204`. The token comes from the e-mail link `{App:FrontendBaseUrl}/verify-email?token=…` and is valid for 24 h. |
 | POST | `/authentication/resend-verification` | User | — | `202`. At most one e-mail per 60 s (including the one sent at registration). |
 | POST | `/authentication/forgot-password` | — | `{ email }` | Always `202`, whether or not the account exists. Sends `{App:FrontendBaseUrl}/reset-password?token=…`, which is valid for 1 h. |
@@ -159,14 +170,14 @@ The tables below list the important error codes for each section. The OpenAPI do
 
 **Login response.**
 
-* Without 2FA, `token` is set, `requiresTwoFactor` is `false` and `twoFactorToken` is `null`.
-* With 2FA, `token` is `null`, `requiresTwoFactor` is `true` and `twoFactorToken` is a 5-minute challenge token for `POST /authentication/login/two-factor`. After 5 wrong codes, the challenge token is rejected.
+* Without 2FA, `token`, `refreshToken` and `expiresOnUtc` are set, `requiresTwoFactor` is `false` and `twoFactorToken` is `null`.
+* With 2FA, `token`, `refreshToken` and `expiresOnUtc` are `null`, `requiresTwoFactor` is `true` and `twoFactorToken` is a 5-minute challenge token for `POST /authentication/login/two-factor`. After 5 wrong codes, the challenge token is rejected.
 
 **Social login.**
 
 1. The frontend navigates to `{gateway}/api/v1/authentication/external/{provider}?returnUrl=/trips`. `returnUrl` must be a relative path that starts with a single `/` and defaults to `/`.
 2. After the provider redirects back, the callback redirects to `{App:FrontendBaseUrl}/auth/callback#...`. The result is in the URL fragment, so it never reaches server logs:
-   * `#token=<jwt>&returnUrl=<encoded path>`
+   * `#token=<jwt>&refreshToken=<refresh token>&returnUrl=<encoded path>`
    * `#twoFactorToken=<token>&returnUrl=<encoded path>`, when the user has 2FA
    * `#error=<code>`
 3. The user is resolved in this order:
@@ -180,10 +191,11 @@ The tables below list the important error codes for each section. The OpenAPI do
 | `400 Authentication.InvalidTwoFactorToken` | The challenge token is expired, invalid, or has had 5 failed attempts. |
 | `400 Authentication.InvalidTwoFactorCode` | Wrong TOTP or recovery code. |
 | `400 Authentication.InvalidToken` | The verification or reset token is unknown, used or expired. |
+| `400 Authentication.InvalidRefreshToken` | Refreshing with an unknown, rotated, revoked or expired refresh token. |
 | `409 User.DuplicateEmail` | Registering an e-mail address that's already taken. |
 | `400 User.EmailAlreadyVerified` / `429 User.VerificationEmailThrottled` | Resending verification. |
 | `400 Password.TooShort` (and `Empty`, `MissingUppercaseLetter`, `MissingLowercaseLetter`, `MissingDigit`, `MissingNonAlphaNumeric`) | Password policy: at least 6 characters with an upper-case letter, a lower-case letter, a digit and a symbol. |
-| Validation: `CreateUser.*`, `Login.*`, `LoginTwoFactor.CodeIsRequired`, `LoginTwoFactor.TwoFactorTokenIsRequired`, `ForgotPassword.EmailIsRequired` | |
+| Validation: `CreateUser.*`, `Login.*`, `LoginTwoFactor.CodeIsRequired`, `LoginTwoFactor.TwoFactorTokenIsRequired`, `ForgotPassword.EmailIsRequired`, `RefreshToken.RefreshTokenIsRequired` | |
 | `#error=` codes | `External.ProviderNotConfigured`, `External.InvalidReturnUrl`, `External.InvalidState`, `External.AccessDenied`, `External.ProviderError`, `External.EmailNotVerified` (the provider didn't confirm the e-mail address), `External.EmailInUse` (an unverified Lodge account already uses the e-mail address), `User.NotFound`. |
 
 ## Users and profiles
@@ -193,7 +205,7 @@ The tables below list the important error codes for each section. The OpenAPI do
 | GET | `/users/auth` | User | — | The current user (`UserResponse`). |
 | GET | `/users/{userId}` | Self | — | `UserResponse`. |
 | PUT | `/users/{userId}` | Self | `{ firstName, lastName, imageId, bio? }` | `204`. `imageId` must be a file uploaded by the same user. A `null` `bio` leaves it unchanged, `""` clears it, and it can be at most 500 characters. |
-| PUT | `/users/{userId}/change-password` | Self | `{ currentPassword, password }` | `204`. A wrong current password gives `400 User.InvalidCurrentPassword`. Social-only accounts get `400 User.PasswordNotSet` and must use forgot-password. |
+| PUT | `/users/{userId}/change-password` | Self | `{ currentPassword, password }` | `204`. Signs out every **other** session; the current one stays. A wrong current password gives `400 User.InvalidCurrentPassword`. Social-only accounts get `400 User.PasswordNotSet` and must use forgot-password. (Resetting the password signs out **every** session.) |
 | GET | `/users/{userId}/profile` | — | — | Public profile; see below. |
 | POST | `/users/{userId}/avatar` | Self | multipart `file` | JPEG, PNG or WebP, at most 5 MB. The **file content** is checked (magic bytes), not just the declared type. Returns `200 { avatarUrl }`. |
 | DELETE | `/users/{userId}/avatar` | Self | — | `204`. |
@@ -204,6 +216,9 @@ The tables below list the important error codes for each section. The OpenAPI do
 | GET | `/users/{userId}/bookings` | Self | — | The user's stays, as `BookingResponse[]`. |
 | GET / PUT | `/users/{userId}/notification-preferences` | Self | see [Notifications](#notifications) | |
 | GET | `/users/{userId}/experience-bookings` | Self | — | See [Experiences](#guest-endpoints). |
+| GET | `/users/me/sessions` | User | — | `200 SessionResponse[]`: the active (not revoked, not expired) sessions, most recently used first. |
+| DELETE | `/users/me/sessions/{sessionId}` | User | — | `204`. Signs that session out (it may be the current one). `404 Session.NotFound` for unknown, inactive or other users' sessions. |
+| POST | `/users/me/sessions/revoke-others` | User | — | `204`. Signs out every session except the current one. |
 
 `UserResponse`:
 
@@ -214,6 +229,14 @@ The tables below list the important error codes for each section. The OpenAPI do
 ```
 
 `avatarUrl` is absolute: `{App:ApiPublicBaseUrl}/api/v1/files/{imageId}`.
+
+`SessionResponse`:
+
+```text
+{ id, device, userAgent|null, ipAddress|null, createdOnUtc, lastUsedOnUtc, expiresOnUtc, isCurrent }
+```
+
+`device` is a readable summary of the user agent, such as `"Chrome on Windows"`, `"Safari on iPhone"` or `"Unknown device"`. `isCurrent` marks the session of the bearer token (its `sid` claim). `lastUsedOnUtc` is the last sign-in or refresh, and `ipAddress` is the address of that request.
 
 `UserProfileResponse` (public):
 
@@ -231,7 +254,8 @@ The tables below list the important error codes for each section. The OpenAPI do
 | `409 TwoFactor.AlreadyEnabled` | Setup or enable when 2FA is already on. |
 | `400 TwoFactor.NotSetUp`, `TwoFactor.NotEnabled`, `TwoFactor.InvalidCode`, `TwoFactor.InvalidPassword` | |
 | `400 User.InvalidAvatar` | Not a JPEG/PNG/WebP image, or no `file`. Returned as the title, or as a validation code together with `User.AvatarTooLarge`. |
-| Validation: `User.BioTooLong`, `UpdateUser.*`, `FirstName.*`, `LastName.*` | |
+| `404 Session.NotFound` | Revoking an unknown, inactive or another user's session. |
+| Validation: `User.BioTooLong`, `UpdateUser.*`, `FirstName.*`, `LastName.*`, `Sessions.SessionIdIsRequired` | |
 
 ## Apartments and search
 

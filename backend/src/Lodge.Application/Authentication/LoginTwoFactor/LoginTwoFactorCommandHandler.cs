@@ -1,6 +1,7 @@
 using Lodge.Application.Abstractions.Authentication;
 using Lodge.Application.Abstractions.Caching;
 using Lodge.Application.Abstractions.Messaging;
+using Lodge.Application.Authentication.Sessions;
 using Lodge.Application.Users.TwoFactor;
 using Lodge.Contracts.Authentication;
 using Lodge.Domain.Core.Primitives;
@@ -12,7 +13,8 @@ internal sealed class LoginTwoFactorCommandHandler(
     IJwtProvider jwtProvider,
     IUserRepository userRepository,
     TwoFactorCodeVerifier codeVerifier,
-    ICacheService cacheService) : ICommandHandler<LoginTwoFactorCommand, TokenResponse>
+    ICacheService cacheService,
+    ISessionService sessionService) : ICommandHandler<LoginTwoFactorCommand, TokenResponse>
 {
     /// <summary>
     /// Failed attempts allowed per user within the 10-minute window, so codes cannot be brute-forced.
@@ -55,6 +57,6 @@ internal sealed class LoginTwoFactorCommandHandler(
             return Result.Failure<TokenResponse>(AuthenticationErrors.InvalidTwoFactorCode);
         }
 
-        return new TokenResponse(jwtProvider.Create(user));
+        return sessionService.Start(user);
     }
 }

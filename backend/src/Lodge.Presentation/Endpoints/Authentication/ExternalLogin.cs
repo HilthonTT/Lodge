@@ -18,7 +18,7 @@ namespace Lodge.Presentation.Endpoints.Authentication;
 /// <item><c>GET /authentication/external/{provider}?returnUrl=/path</c> sets an HTTP-only correlation cookie and
 /// redirects (302) to the provider;</item>
 /// <item>the provider redirects back to <c>GET /authentication/external/{provider}/callback</c>, which redirects to
-/// <c>{App:FrontendBaseUrl}/auth/callback#token=...&amp;returnUrl=...</c>
+/// <c>{App:FrontendBaseUrl}/auth/callback#token=...&amp;refreshToken=...&amp;returnUrl=...</c>
 /// (or <c>#twoFactorToken=...&amp;returnUrl=...</c>, or <c>#error=&lt;code&gt;</c>).</item>
 /// </list>
 /// The result travels in the URL fragment, so it never reaches server logs or the Referer header.
@@ -88,7 +88,7 @@ internal sealed class ExternalLogin : IEndpoint
             ExternalLoginResult login = result.Value;
 
             string fragment = login.Token is not null
-                ? $"token={Uri.EscapeDataString(login.Token)}"
+                ? $"token={Uri.EscapeDataString(login.Token)}&refreshToken={Uri.EscapeDataString(login.RefreshToken!)}"
                 : $"twoFactorToken={Uri.EscapeDataString(login.TwoFactorToken!)}";
 
             return Results.Redirect(

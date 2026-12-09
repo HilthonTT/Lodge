@@ -8,4 +8,6 @@ namespace Lodge.Application.IntegrationTests.Abstractions;
 public sealed class TestUserIdentifierProvider : IUserIdentifierProvider
 {
     public Guid UserId { get; set; }
+
+    public Guid? SessionId { get; set; }
 }

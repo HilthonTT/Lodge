@@ -539,4 +539,22 @@ internal static class ValidationErrors
         internal static readonly Error PayloadIsRequired = Error.Validation(
             "StripeWebhook.PayloadIsRequired", "The payload is required");
     }
+
+    /// <summary>
+    /// Contains the refresh token errors.
+    /// </summary>
+    internal static class RefreshToken
+    {
+        internal static readonly Error RefreshTokenIsRequired = Error.Validation(
+            "RefreshToken.RefreshTokenIsRequired", "The refresh token is required");
+    }
+
+    /// <summary>
+    /// Contains the session errors.
+    /// </summary>
+    internal static class Sessions
+    {
+        internal static readonly Error SessionIdIsRequired = Error.Validation(
+            "Sessions.SessionIdIsRequired", "The session identifier is required");
+    }
 }
