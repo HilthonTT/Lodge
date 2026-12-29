@@ -30,8 +30,9 @@ Built with **ASP.NET Core 11** (Clean Architecture + CQRS) and **Next.js 16** (R
 | **Apartment detail** <br/> <img src="docs/images/apartment.png" alt="Apartment detail page" /> | **Booking panel and price breakdown** <br/> <img src="docs/images/apartment-booking.png" alt="Booking panel with price breakdown" /> |
 | **Search results** <br/> <img src="docs/images/search.png" alt="Search results" /> | **My bookings** <br/> <img src="docs/images/bookings.png" alt="Bookings page with status badges" /> |
 | **Dark theme** <br/> <img src="docs/images/home-dark.png" alt="Home page in dark mode" /> | **Dark theme: detail** <br/> <img src="docs/images/apartment-dark.png" alt="Apartment page in dark mode" /> |
-| **Sign in** <br/> <img src="docs/images/login.png" alt="Sign-in page" /> | **Account settings** <br/> <img src="docs/images/settings.png" alt="Settings page" /> |
-| **Admin: manage bookings** <br/> <img src="docs/images/admin-bookings.png" alt="Admin bookings management page" /> | **Not found** <br/> <img src="docs/images/not-found.png" alt="404 page" /> |
+| **Sign in** <br/> <img src="docs/images/login.png" alt="Sign-in page" /> | **Sign up** <br/> <img src="docs/images/register.png" alt="Sign-up page" /> |
+| **Account settings** <br/> <img src="docs/images/settings.png" alt="Settings page" /> | **Admin: manage bookings** <br/> <img src="docs/images/admin-bookings.png" alt="Admin bookings management page" /> |
+| **Not found** <br/> <img src="docs/images/not-found.png" alt="404 page" /> | |
 
 | Mobile: home | Mobile: apartment |
 | --- | --- |

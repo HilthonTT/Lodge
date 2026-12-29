@@ -130,6 +130,11 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /* The photo on the sign-in pages runs to the edge of the window, so no space is reserved for a scrollbar there. */
+  html:has([data-full-bleed]) {
+    scrollbar-gutter: auto;
+  }
+
   body {
     @apply bg-background text-foreground antialiased;
     font-feature-settings: "ss01", "cv11";

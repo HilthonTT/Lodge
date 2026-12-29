@@ -23,7 +23,7 @@ The frontend is a Next.js 16 App Router app with React 19, in [`frontend/`](../f
 frontend/src/
 ├─ app/                     routes only: thin pages that compose feature components
 │  ├─ (main)/               listing, search, apartment detail, stays (checkout), bookings, settings, admin/bookings
-│  ├─ (auth)/               login, register
+│  ├─ (auth)/               login, register, forgot/reset password, verify e-mail, social login callback
 │  └─ api/                  route handlers: health (container check), auth/{session,refresh,logout}
 ├─ features/<feature>/      apartments · auth · bookings · users
 │  ├─ api/                  typed endpoint functions: (http, …args) => Promise<T>

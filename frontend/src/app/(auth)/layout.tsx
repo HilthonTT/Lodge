@@ -10,7 +10,7 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   const t = await getTranslations("auth");
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-2">
+    <div data-full-bleed className="grid min-h-dvh lg:grid-cols-2">
       <div className="flex flex-col">
         <header className="flex items-center justify-between p-6">
           <Logo />

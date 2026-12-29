@@ -184,6 +184,9 @@ async function screenshots(browser) {
     await page.goto(`${BASE}/login`);
     await shot(page, "login");
 
+    await page.goto(`${BASE}/register`);
+    await shot(page, "register");
+
     await page.goto(`${BASE}/this-page-does-not-exist`);
     await shot(page, "not-found");
 
