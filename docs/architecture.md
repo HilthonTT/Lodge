@@ -115,6 +115,7 @@ stateDiagram-v2
     Reserved --> Confirmed: payment (Stripe webhook or simulated checkout)
     Reserved --> Rejected: admin rejects
     Reserved --> Cancelled: guest cancels
+    Reserved --> Expired: not paid in time (expire-booking-requests job)
 
     Confirmed --> Cancelled: guest cancels (policy refund) · host cancels (100 % refund)
     Confirmed --> Completed: after check-out (complete-finished-bookings job or admin)
@@ -129,6 +130,7 @@ stateDiagram-v2
 ```
 
 * **Request to book.** Listings with `instantBook = false` create **6 PendingApproval** bookings. The host has until the earlier of creation + `ExpiryHours` (24 h) and the end of the check-in day to accept or decline. After that, the `expire-booking-requests` job (every 15 min) moves the request to **7 Expired**. Accepting is not possible once the check-in date has passed.
+* **Paying.** The guest has `PaymentHours` (24 h) after the booking was accepted (instant book: after booking) to pay, and never longer than the check-in day. After that, the same job moves the reservation to **7 Expired** and its dates are free again. A payment that still arrives is refunded in full.
 * **Pending dates are held.** Statuses 6, 1, 2 and 5 make nights unavailable to other guests.
 * **Changing dates.** The guest can change the dates of a 6 or 1 booking (`PUT /bookings/{id}/dates`). The price is recalculated, and the host gets a `BookingDatesChanged` notification. A confirmed booking has to be cancelled and rebooked instead.
 * **Cancelling.** The guest can cancel 6, 1 or 2 until the check-in date. The host can cancel only 2, also until the check-in date, and the guest then gets a full refund. Host cancellations count against the Superhost cancellation rate. `acceptedOnUtc` records when a booking was accepted (instant book or host acceptance); the rate only counts bookings that were accepted or declined.

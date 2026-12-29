@@ -12,6 +12,7 @@ namespace Lodge.Domain.Bookings;
 /// <remarks>
 /// Lifecycle: instant-book listings start as <c>Reserved</c>; other listings start as <c>PendingApproval</c>, which
 /// the host accepts (→ <c>Reserved</c>) or declines (→ <c>Rejected</c>), or which <c>Expired</c> after a while.
+/// A <c>Reserved</c> booking that isn't paid in time also becomes <c>Expired</c>.
 /// <c>Reserved</c> → (payment) <c>Confirmed</c> → <c>Completed</c>. Pending, reserved and confirmed bookings can be
 /// <c>Cancelled</c> by the guest before the stay starts, and confirmed bookings by the host. Cancelling a paid booking
 /// computes the refund (see <see cref="RefundPolicy"/>).
@@ -267,12 +268,32 @@ public sealed class Booking : Entity, IAuditableEntity
             return Result.Failure(BookingErrors.NotPendingApproval);
         }
 
+        MarkExpired(utcNow);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Expires a reservation the guest did not pay in time, which releases its dates.
+    /// </summary>
+    public Result ExpireUnpaid(DateTime utcNow)
+    {
+        if (Status != BookingStatus.Reserved)
+        {
+            return Result.Failure(BookingErrors.NotReserved);
+        }
+
+        MarkExpired(utcNow);
+
+        return Result.Success();
+    }
+
+    private void MarkExpired(DateTime utcNow)
+    {
         Status = BookingStatus.Expired;
         ExpiredOnUtc = utcNow;
 
         RaiseDomainEvent(new BookingExpiredDomainEvent(Id));
-
-        return Result.Success();
     }
 
     /// <summary>

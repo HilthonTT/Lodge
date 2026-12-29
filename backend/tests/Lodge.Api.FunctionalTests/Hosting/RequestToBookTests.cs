@@ -144,6 +144,32 @@ public class RequestToBookTests(FunctionalTestWebAppFactory factory) : HostingFu
     }
 
     [Fact]
+    public async Task ExpiryJob_Should_ExpireUnpaidReservations_AndReleaseTheirDates()
+    {
+        (HttpClient host, _, Guid listingId) = await CreateHostWithListingAsync();
+        DateOnly start = NextFreeDate();
+        (_, _, Guid unpaidId) = await BookAsGuestAsync(listingId, start, 2);
+        (_, _, Guid freshId) = await BookAsGuestAsync(listingId, NextFreeDate(), 2);
+        (_, _, Guid recentlyAcceptedId) = await BookAsGuestAsync(listingId, NextFreeDate(), 2);
+
+        await ExecuteSqlAsync($"UPDATE bookings SET accepted_on_utc = now() - interval '25 hours' WHERE id = {unpaidId}");
+        // The time to pay starts when the host accepts, not when the guest asked.
+        await ExecuteSqlAsync($"UPDATE bookings SET created_on_utc = now() - interval '40 hours' WHERE id = {recentlyAcceptedId}");
+
+        await using (AsyncServiceScope scope = Factory.Services.CreateAsyncScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<IExpireBookingRequestsJob>().ExpireAsync();
+        }
+
+        (await GetBookingAsync(host, unpaidId)).Status.Should().Be(Expired);
+        (await GetBookingAsync(host, freshId)).Status.Should().Be(Reserved);
+        (await GetBookingAsync(host, recentlyAcceptedId)).Status.Should().Be(Reserved);
+
+        (HttpClient someoneElse, Guid someoneElseId) = await CreateAuthenticatedUserAsync();
+        (await PostBookingAsync(someoneElse, someoneElseId, listingId, start, 2)).StatusCode.Should().Be(HttpStatusCode.OK);
+    }
+
+    [Fact]
     public async Task CheckInInstructions_Should_OnlyBeShownToTheHost_AndToTheGuestOnceConfirmed()
     {
         (HttpClient host, _, Guid listingId) = await CreateHostWithListingAsync();

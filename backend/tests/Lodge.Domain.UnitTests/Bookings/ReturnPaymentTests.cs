@@ -25,6 +25,30 @@ public class ReturnPaymentTests
     }
 
     [Fact]
+    public void PaymentOfAnExpiredReservation_Should_BeRefundedInFull()
+    {
+        Booking booking = Reserve();
+        booking.ExpireUnpaid(UtcNow).IsSuccess.Should().BeTrue();
+        booking.ClearDomainEvents();
+
+        booking.ReturnPayment("pi_late", 200, "usd", UtcNow);
+
+        booking.Status.Should().Be(BookingStatus.Expired);
+        booking.RefundAmount.Should().Be(200);
+        booking.RefundStatus.Should().Be(RefundStatus.Pending);
+    }
+
+    [Fact]
+    public void PaidBooking_Should_NotExpire()
+    {
+        Booking booking = Reserve();
+        booking.ConfirmPayment("pi_first", 200, UtcNow);
+
+        booking.ExpireUnpaid(UtcNow).Error.Should().Be(BookingErrors.NotReserved);
+        booking.Status.Should().Be(BookingStatus.Confirmed);
+    }
+
+    [Fact]
     public void SecondPayment_Should_BeReturned_WithoutTouchingTheFirst()
     {
         Booking booking = Reserve();

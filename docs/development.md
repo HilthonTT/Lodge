@@ -148,7 +148,7 @@ Hangfire stores its jobs in PostgreSQL. The dashboard is at <http://localhost:50
 | Job id | What it does | Config key | Default schedule (UTC) |
 | --- | --- | --- | --- |
 | `outbox-processor` | Dispatches domain events from `outbox_messages` (also `BatchSize`, 20, and `MaxAttempts`, 15). | `BackgroundJobs:Outbox:Schedule` | `0/10 * * * * *` (every 10 s, 6-field cron) |
-| `expire-booking-requests` | Moves unanswered requests (status 6) to 7 Expired, after `ExpiryHours` (24) or once the check-in date has passed. | `BackgroundJobs:ExpireBookingRequests:Schedule` | `*/15 * * * *` |
+| `expire-booking-requests` | Moves unanswered requests (status 6) to 7 Expired, after `ExpiryHours` (24), and unpaid reservations (status 1), `PaymentHours` (24) after they were accepted. Both also expire once the check-in date has passed. | `BackgroundJobs:ExpireBookingRequests:Schedule` | `*/15 * * * *` |
 | `complete-finished-bookings` | Completes confirmed stays whose end date has passed. | `BackgroundJobs:CompleteBookings:Schedule` | `0 3 * * *` |
 | `complete-past-experience-sessions` | Completes confirmed experience bookings whose session has ended. | `BackgroundJobs:Experiences:CompleteSchedule` | `15 3 * * *` |
 | `publish-expired-reviews` | Publishes reviews whose 14-day window has closed (double-blind). | `BackgroundJobs:PublishReviews:Schedule` | `30 3 * * *` |

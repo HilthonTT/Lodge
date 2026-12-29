@@ -630,7 +630,7 @@ Calendar errors: validation `Apartment.InvalidCalendarRange`, `Calendar.NothingT
 | PUT | `/hosting/bookings/{bookingId}/cancel` | `204`. **2 → 4 Cancelled** with a full refund. See [Cancellations and refunds](#cancellations-and-refunds). |
 | POST | `/hosting/bookings/{bookingId}/guest-review` | See [Reviews](#reviews). |
 
-Requests the host doesn't answer in time move to **7 Expired** (the `expire-booking-requests` job). Errors: `400 Booking.NotPendingApproval`, `Booking.AlreadyStarted`, `Booking.NotConfirmed`, `403 Apartment.NotOwner`, `404 Booking.NotFound`.
+Requests the host doesn't answer in time, and reservations the guest doesn't pay within 24 h of being accepted, move to **7 Expired** (the `expire-booking-requests` job). Errors: `400 Booking.NotPendingApproval`, `Booking.AlreadyStarted`, `Booking.NotConfirmed`, `403 Apartment.NotOwner`, `404 Booking.NotFound`.
 
 ### Payouts
 
@@ -867,7 +867,7 @@ Errors: `403 User.InvalidPermissions`, `404 Blob.NotFound`; validation `UploadFi
 | 4 | Cancelled | Cancelled by the guest or the host (see `cancelledByHost`). |
 | 5 | Completed | The stay has ended. |
 | 6 | PendingApproval | A request to book; the dates are held until the host responds. |
-| 7 | Expired | The host didn't answer the request in time. |
+| 7 | Expired | The host didn't answer the request in time, or the guest didn't pay the reservation in time. |
 
 Statuses 6, 1, 2 and 5 make nights unavailable to other guests.
 
@@ -914,7 +914,7 @@ Payout account `status`: `NotConnected`, `Pending` (onboarding started), `Active
 | `BookingReserved` | An instant booking was made (status 1). |
 | `BookingAccepted` | The host accepted the request. |
 | `BookingDeclined` | The host (or an admin) declined it. |
-| `BookingExpired` | The request expired. |
+| `BookingExpired` | The request or unpaid reservation expired. |
 | `BookingConfirmed` | The booking was paid. |
 | `BookingDatesChanged` | The guest changed the dates. |
 | `BookingCancelledByGuest` | The guest cancelled. |

@@ -20,7 +20,7 @@ public enum BookingStatus
     PendingApproval = 6,
 
     /// <summary>
-    /// A request the host did not answer in time.
+    /// A request the host did not answer in time, or a reservation the guest did not pay in time.
     /// </summary>
     Expired = 7,
 }
