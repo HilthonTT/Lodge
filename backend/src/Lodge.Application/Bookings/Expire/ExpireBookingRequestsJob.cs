@@ -17,6 +17,7 @@ internal sealed partial class ExpireBookingRequestsJob(
     public async Task<int> ExpireAsync(CancellationToken cancellationToken = default)
     {
         DateTime utcNow = dateTimeProvider.UtcNow;
+        DateTime paymentCutoff = utcNow.AddHours(-options.Value.PaymentHours);
         DateTime cutoff = utcNow.AddHours(-options.Value.ExpiryHours);
         DateOnly today = DateOnly.FromDateTime(utcNow);
 
@@ -25,7 +26,13 @@ internal sealed partial class ExpireBookingRequestsJob(
                               (booking.CreatedOnUtc < cutoff || booking.Duration.Start < today))
             .ToListAsync(cancellationToken);
 
-        int expired = requests.Count(booking => booking.Expire(utcNow).IsSuccess);
+        List<Booking> unpaid = await context.Set<Booking>()
+            .Where(booking => booking.Status == BookingStatus.Reserved &&
+                              ((booking.AcceptedOnUtc ?? booking.CreatedOnUtc) < paymentCutoff || booking.Duration.Start < today))
+            .ToListAsync(cancellationToken);
+
+        int expired = requests.Count(booking => booking.Expire(utcNow).IsSuccess) +
+                      unpaid.Count(booking => booking.ExpireUnpaid(utcNow).IsSuccess);
 
         if (expired > 0)
         {
@@ -37,6 +44,6 @@ internal sealed partial class ExpireBookingRequestsJob(
         return expired;
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Expired {Count} unanswered booking requests")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Expired {Count} unanswered booking requests and unpaid reservations")]
     private static partial void LogExpired(ILogger logger, int count);
 }

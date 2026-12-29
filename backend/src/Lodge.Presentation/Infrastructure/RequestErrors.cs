@@ -21,6 +21,10 @@ public static class RequestErrors
         "Request.InvalidParameter",
         "A route, query or header value is missing or has the wrong type.");
 
+    public static readonly Error ConcurrentUpdate = Error.Conflict(
+        "Request.ConcurrentUpdate",
+        "The data was changed by someone else at the same moment. Please try again.");
+
     /// <summary>
     /// Classifies a binding failure: body (JSON or form) problems versus route, query and header values.
     /// </summary>

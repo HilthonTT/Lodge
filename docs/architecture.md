@@ -21,8 +21,9 @@ flowchart LR
     Api -->|Serilog| Seq["Seq"]
 ```
 
-* The gateway has two routes:
+* The gateway has these routes:
   * `lodge-hubs` matches `/hubs/**`. WebSockets are proxied as-is, the route is exempt from rate limiting, and the `.Lodge.Hubs.Affinity` cookie keeps negotiate and connect requests on the same API instance.
+  * `lodge-credentials-*` match the sign-in, registration, password reset and e-mail verification endpoints and apply a stricter per-IP limit.
   * `lodge-api` matches everything else and applies the per-IP fixed-window limit.
 * CORS is handled only by the API; the gateway forwards preflight requests unchanged.
 * SignalR uses Redis as a backplane, so events published by one API instance reach connections on any other.
@@ -82,19 +83,21 @@ sequenceDiagram
     participant MQ as RabbitMQ
     participant C as Consumer (BackgroundTasks)
     H->>DB: SaveChanges (aggregate + outbox_messages, same transaction)
-    J->>DB: lock a batch (FOR UPDATE SKIP LOCKED)
-    J->>D: publish each domain event (MediatR)
+    J->>DB: lock the next message (FOR UPDATE SKIP LOCKED)
+    J->>D: publish the domain event (MediatR)
     D->>DB: e.g. post a booking system message, schedule work
-    D->>MQ: publish integration events
-    J->>DB: mark processed (or store the error on the row)
+    D->>MQ: publish integration events (publisher confirms)
+    J->>DB: mark processed and commit, or roll back and schedule a retry
     MQ->>C: deliver (durable queue, manual ack)
     C->>C: e-mails · notifications · refunds
 ```
 
 * An interceptor collects domain events and writes them to `outbox_messages` in the same transaction as the aggregate, so no event is lost.
 * Hangfire processes the outbox on the schedule in `BackgroundJobs:Outbox:Schedule` (every 10 s), up to `BatchSize` (20) messages per run. Rows are locked with `SKIP LOCKED`, so several API instances can run the job concurrently.
-* A failing message doesn't stop the batch; its error is stored on the row.
-* The consumer deserializes only an allow-list of known integration event types. A message that fails is requeued once and then rejected. Handlers are idempotent: notifications are deduplicated per source event, and refunds and transfers use Stripe idempotency keys.
+* Each message has its own transaction, which covers the handlers' database changes and marking it as processed. A failing message is rolled back and doesn't stop the others; its error is stored on the row and it is retried with a delay that doubles from 10 s up to an hour. After `BackgroundJobs:Outbox:MaxAttempts` (15, about seven hours) it is given up on: `processed_on_utc` and `error` are both set, and a critical log entry is written.
+* The consumer deserializes only an allow-list of known integration event types. A message that fails waits in the `<queue>.retry` queue for `MessageBroker:RetryDelaySeconds` (60) and is then delivered again. After `MessageBroker:MaxDeliveryAttempts` (10), or when it can't be read, it moves to the `<queue>.dead-letter` queue with a critical log entry. Move it back to the main queue (e.g. with the RabbitMQ management UI) to replay it. The consumer reconnects when the connection is lost.
+* Publishing and consuming are at-least-once. Handlers are idempotent: notifications are deduplicated per source event, and refunds and transfers use Stripe idempotency keys. An e-mail can be repeated when a later step of the same event fails.
+* Bookings, payouts, sessions and listings carry an optimistic concurrency token (PostgreSQL `xmin`). A request that loses a race answers `409 Request.ConcurrentUpdate`.
 
 ## Booking lifecycle
 
@@ -112,6 +115,7 @@ stateDiagram-v2
     Reserved --> Confirmed: payment (Stripe webhook or simulated checkout)
     Reserved --> Rejected: admin rejects
     Reserved --> Cancelled: guest cancels
+    Reserved --> Expired: not paid in time (expire-booking-requests job)
 
     Confirmed --> Cancelled: guest cancels (policy refund) · host cancels (100 % refund)
     Confirmed --> Completed: after check-out (complete-finished-bookings job or admin)
@@ -126,6 +130,7 @@ stateDiagram-v2
 ```
 
 * **Request to book.** Listings with `instantBook = false` create **6 PendingApproval** bookings. The host has until the earlier of creation + `ExpiryHours` (24 h) and the end of the check-in day to accept or decline. After that, the `expire-booking-requests` job (every 15 min) moves the request to **7 Expired**. Accepting is not possible once the check-in date has passed.
+* **Paying.** The guest has `PaymentHours` (24 h) after the booking was accepted (instant book: after booking) to pay, and never longer than the check-in day. After that, the same job moves the reservation to **7 Expired** and its dates are free again. A payment that still arrives is refunded in full.
 * **Pending dates are held.** Statuses 6, 1, 2 and 5 make nights unavailable to other guests.
 * **Changing dates.** The guest can change the dates of a 6 or 1 booking (`PUT /bookings/{id}/dates`). The price is recalculated, and the host gets a `BookingDatesChanged` notification. A confirmed booking has to be cancelled and rebooked instead.
 * **Cancelling.** The guest can cancel 6, 1 or 2 until the check-in date. The host can cancel only 2, also until the check-in date, and the guest then gets a full refund. Host cancellations count against the Superhost cancellation rate. `acceptedOnUtc` records when a booking was accepted (instant book or host acceptance); the rate only counts bookings that were accepted or declined.
@@ -205,7 +210,8 @@ stateDiagram-v2
 
 * **Stay payout.** The stay subtotal (nights − discount + up-charge + cleaning fee) minus `Payments:HostServiceFeePercent` (3 %). The guest service fee and the taxes stay with the platform. It is scheduled for check-in + 1 day.
 * **Experience payout.** The price of the spots minus the host fee, scheduled for the day after the session. A refunded cancellation cancels it; a late cancellation (no refund) keeps it.
-* **Failures.** Failed transfers aren't retried automatically.
+* **Failures.** A transfer the provider rejects becomes `Failed` and isn't retried automatically. After a temporary problem (network, timeout, rate limit, provider outage) the payout stays scheduled for the next daily run.
+* **Locking.** Every payout is paid in its own transaction with its row locked, so a simultaneous cancellation or second instance can't interfere.
 
 ## Refund pipeline
 
@@ -229,10 +235,14 @@ sequenceDiagram
     alt success
         R->>DB: refundStatus = Succeeded, refund id
         R-->>MQ: RefundSucceeded → notification to the guest
-    else provider error
+    else rejected by the provider
         R->>DB: refundStatus = Failed (logged, no automatic retry)
+    else temporary problem
+        R-->>MQ: stays Pending, delivered again later
     end
 ```
+
+Payments that can't be applied are refunded in full through the same pipeline: the booking was cancelled, declined or already paid, or its price changed after the checkout started. When the booking was closed before it was paid, the payment and refund are recorded on it. Otherwise an `UnappliedPaymentReceived` event refunds the payment and only the log mentions it.
 
 * **Refundable amount.** The policy percentage is applied to the nights after the discount plus the up-charge. The cleaning fee is always refunded, the service fee only at 100 %, and taxes in proportion.
 * **When no refund is requested.** An unpaid booking (status 6 or 1) has nothing to refund. A paid booking with a 0 % refund keeps `refundStatus = None`. A booking paid before payment tracking existed gets `Manual`.
@@ -361,7 +371,7 @@ stateDiagram-v2
   * Unlisted apartments and experiences are visible only to their owner.
 * **Stripe webhooks** are verified with the `Stripe-Signature` header before anything is processed, against `Stripe:WebhookSecret` and then the optional `Stripe:ConnectWebhookSecret`. Payment handling is idempotent, because Stripe retries deliveries.
 * **SignalR.** The hub requires authentication. The `access_token` query string is only honored under `/hubs`; everywhere else the `Authorization` header is required.
-* **Rate limiting.** The gateway allows 600 requests per minute per IP by default (`RateLimiting:PermitLimitPerMinute`). The hub route is exempt.
+* **Rate limiting.** The gateway allows 600 requests per minute per IP by default (`RateLimiting:PermitLimitPerMinute`), and 20 for sign-in, registration, password reset and e-mail verification (`RateLimiting:CredentialsPermitLimitPerMinute`). The hub route is exempt.
 
 ## Frontend
 

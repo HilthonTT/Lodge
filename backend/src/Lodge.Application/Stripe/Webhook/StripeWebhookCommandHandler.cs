@@ -107,14 +107,9 @@ internal sealed partial class StripeWebhookCommandHandler(
                 return Result.Failure(ExperienceBookingErrors.NotFound(experienceBookingId));
             }
 
-            decimal experienceAmountPaid = checkoutSession.AmountTotal is long experienceTotal
-                ? experienceTotal / 100m
-                : experienceBooking.TotalPrice;
-
-            return await experiencePayments.ConfirmPaymentAsync(
+            return await experiencePayments.ReceivePaymentAsync(
                 experienceBooking,
-                checkoutSession.PaymentIntentId ?? checkoutSession.Id,
-                experienceAmountPaid,
+                ToPayment(checkoutSession, experienceBooking.TotalPrice, experienceBooking.Currency),
                 cancellationToken);
         }
 
@@ -132,14 +127,19 @@ internal sealed partial class StripeWebhookCommandHandler(
             return Result.Failure(BookingErrors.NotFound(bookingId));
         }
 
-        decimal amountPaid = checkoutSession.AmountTotal is long total ? total / 100m : booking.TotalPrice.Amount;
-
-        return await bookingPayments.ConfirmPaymentAsync(
+        return await bookingPayments.ReceivePaymentAsync(
             booking,
-            checkoutSession.PaymentIntentId ?? checkoutSession.Id,
-            amountPaid,
+            ToPayment(checkoutSession, booking.TotalPrice.Amount, booking.TotalPrice.Currency.Code),
             cancellationToken);
     }
+
+    /// <summary>
+    /// Reads the payment of a checkout session. The price of the booking stands in for a missing amount or currency.
+    /// </summary>
+    private static ReceivedPayment ToPayment(CheckoutSession session, decimal price, string currency) => new(
+        session.PaymentIntentId ?? session.Id,
+        session.AmountTotal is long total ? total / 100m : price,
+        session.Currency ?? currency);
 
     private async Task<Result> UpdatePayoutAccountAsync(Account account, CancellationToken cancellationToken)
     {

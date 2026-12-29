@@ -3,6 +3,7 @@ using Lodge.Application.Payments;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Payouts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Logging;
 using StripeException = Stripe.StripeException;
 
@@ -11,6 +12,7 @@ namespace Lodge.Application.Payouts;
 internal sealed partial class PayDuePayoutsJob(
     IDbContext context,
     IUnitOfWork unitOfWork,
+    IPayoutRepository payoutRepository,
     PaymentGateways paymentGateways,
     IDateTimeProvider dateTimeProvider,
     ILogger<PayDuePayoutsJob> logger) : IPayDuePayoutsJob
@@ -34,29 +36,54 @@ internal sealed partial class PayDuePayoutsJob(
             query = query.Where(payout => payout.HostId == hostId.Value);
         }
 
-        List<Payout> payouts = await query.OrderBy(payout => payout.ScheduledFor).ToListAsync(cancellationToken);
-
-        if (payouts.Count == 0)
-        {
-            return 0;
-        }
-
-        Guid[] hostIds = [.. payouts.Select(payout => payout.HostId).Distinct()];
-
-        Dictionary<Guid, PayoutAccount> accounts = await context.Set<PayoutAccount>()
-            .Where(account => hostIds.Contains(account.UserId))
-            .ToDictionaryAsync(account => account.UserId, cancellationToken);
+        Guid[] payoutIds = await query
+            .OrderBy(payout => payout.ScheduledFor)
+            .Select(payout => payout.Id)
+            .ToArrayAsync(cancellationToken);
 
         int paid = 0;
 
-        foreach (Payout payout in payouts)
+        foreach (Guid payoutId in payoutIds)
         {
-            if (!accounts.TryGetValue(payout.HostId, out PayoutAccount? account) || !account.CanReceivePayouts)
+            if (await PayAsync(payoutId, utcNow, cancellationToken))
             {
-                payout.PutOnHold();
-                continue;
+                paid++;
             }
+        }
 
+        if (payoutIds.Length > 0)
+        {
+            LogPaid(logger, paid, payoutIds.Length);
+        }
+
+        return paid;
+    }
+
+    /// <summary>
+    /// Pays one payout in its own transaction, so a crash never loses track of the transfers made before it (the
+    /// idempotency key covers the current one). The row stays locked meanwhile: a cancellation waits for the outcome.
+    /// </summary>
+    private async Task<bool> PayAsync(Guid payoutId, DateTime utcNow, CancellationToken cancellationToken)
+    {
+        await using IDbContextTransaction transaction = await unitOfWork.BeginTransactionAsync(cancellationToken);
+
+        Payout? payout = await payoutRepository.GetForUpdateAsync(payoutId, cancellationToken);
+
+        // Paid by another instance or cancelled since the list was read.
+        if (payout is null || !payout.IsDue(DateOnly.FromDateTime(utcNow)))
+        {
+            return false;
+        }
+
+        PayoutAccount? account = await payoutRepository.GetAccountByUserIdAsync(payout.HostId, cancellationToken);
+        bool paid = false;
+
+        if (account is not { CanReceivePayouts: true })
+        {
+            payout.PutOnHold();
+        }
+        else
+        {
             try
             {
                 string transferId = await paymentGateways.For(account.ExternalAccountId).TransferAsync(
@@ -66,25 +93,28 @@ internal sealed partial class PayDuePayoutsJob(
                     payout.Id.ToString(),
                     cancellationToken);
 
-                payout.MarkPaid(transferId, utcNow);
-                paid++;
+                paid = payout.MarkPaid(transferId, utcNow).IsSuccess;
+            }
+            catch (Exception exception) when (PaymentFailures.IsTransient(exception, cancellationToken))
+            {
+                LogPayoutPostponed(logger, exception, payout.Id);
+                return false;
             }
             catch (StripeException exception)
             {
                 LogPayoutFailed(logger, exception, payout.Id);
                 payout.MarkFailed(exception.Message);
             }
-
-            // Saved after every transfer, so a crash never pays a payout twice (the idempotency key helps too).
-            await unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
-
-        LogPaid(logger, paid, payouts.Count);
+        await transaction.CommitAsync(cancellationToken);
 
         return paid;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Payout {PayoutId} could not be sent now; the next run tries again")]
+    private static partial void LogPayoutPostponed(ILogger logger, Exception exception, Guid payoutId);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Payout {PayoutId} failed")]
     private static partial void LogPayoutFailed(ILogger logger, Exception exception, Guid payoutId);

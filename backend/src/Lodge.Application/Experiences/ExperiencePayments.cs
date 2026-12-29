@@ -4,6 +4,7 @@ using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Experiences;
 using Lodge.Domain.Payouts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace Lodge.Application.Experiences;
@@ -12,12 +13,13 @@ namespace Lodge.Application.Experiences;
 /// The money side of experience bookings: the guest service fee, confirming a payment (which schedules the host payout
 /// for the day after the session) and adjusting the payout of a cancelled booking. Changes are saved by the caller.
 /// </summary>
-internal sealed class ExperiencePayments(
+internal sealed partial class ExperiencePayments(
     IDbContext context,
     IExperienceRepository experienceRepository,
     IPayoutRepository payoutRepository,
     IOptions<PaymentsOptions> paymentsOptions,
-    IDateTimeProvider dateTimeProvider)
+    IDateTimeProvider dateTimeProvider,
+    ILogger<ExperiencePayments> logger)
 {
     public decimal GuestServiceFeePercent => paymentsOptions.Value.GuestServiceFeePercent;
 
@@ -29,10 +31,56 @@ internal sealed class ExperiencePayments(
     {
         ArgumentNullException.ThrowIfNull(booking);
 
-        // Serialise with the hold-expiry job and cancellations (which lock the session), then re-read the booking.
+        await LockAsync(booking, cancellationToken);
+
+        return await ConfirmLockedAsync(booking, paymentIntentId, amountPaid, cancellationToken);
+    }
+
+    /// <summary>
+    /// Applies a payment reported by the payment provider. A payment that cannot be applied (the booking was cancelled
+    /// or already paid, or its price changed after the checkout started) is refunded in full. Repeated reports of the
+    /// same payment are ignored.
+    /// </summary>
+    public async Task<Result> ReceivePaymentAsync(
+        ExperienceBooking booking,
+        ReceivedPayment payment,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(booking);
+
+        await LockAsync(booking, cancellationToken);
+
+        if (booking.PaymentIntentId == payment.PaymentIntentId)
+        {
+            return Result.Success();
+        }
+
+        if (booking.Status == ExperienceBookingStatus.Reserved && payment.Covers(booking.TotalPrice, booking.Currency))
+        {
+            return await ConfirmLockedAsync(booking, payment.PaymentIntentId, payment.Amount, cancellationToken);
+        }
+
+        LogPaymentReturned(logger, payment.PaymentIntentId, booking.Id, booking.Status);
+        booking.ReturnPayment(payment.PaymentIntentId, payment.Amount, payment.Currency, dateTimeProvider.UtcNow);
+
+        return Result.Success();
+    }
+
+    /// <summary>
+    /// Serialises with the hold-expiry job and cancellations (which lock the session), then re-reads the booking.
+    /// </summary>
+    private async Task LockAsync(ExperienceBooking booking, CancellationToken cancellationToken)
+    {
         await experienceRepository.GetSessionForUpdateAsync(booking.SessionId, cancellationToken);
         await experienceRepository.ReloadBookingAsync(booking, cancellationToken);
+    }
 
+    private async Task<Result> ConfirmLockedAsync(
+        ExperienceBooking booking,
+        string paymentIntentId,
+        decimal amountPaid,
+        CancellationToken cancellationToken)
+    {
         if (booking.Status is ExperienceBookingStatus.Confirmed or ExperienceBookingStatus.Completed)
         {
             return Result.Success();
@@ -75,4 +123,13 @@ internal sealed class ExperiencePayments(
 
         payout?.AdjustForCancellation(refundAmount > 0 || booking.CancelledByHost ? 0 : booking.PriceTotal);
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Returning payment {PaymentIntentId}: it cannot be applied to experience booking {BookingId} ({Status})")]
+    private static partial void LogPaymentReturned(
+        ILogger logger,
+        string paymentIntentId,
+        Guid bookingId,
+        ExperienceBookingStatus status);
 }

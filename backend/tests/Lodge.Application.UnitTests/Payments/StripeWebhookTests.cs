@@ -6,7 +6,9 @@ using Lodge.Application.Experiences;
 using Lodge.Application.Payments;
 using Lodge.Application.Stripe;
 using Lodge.Application.Stripe.Webhook;
+using Lodge.Domain.Apartments;
 using Lodge.Domain.Bookings;
+using Lodge.Domain.Bookings.Events;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Experiences;
 using Lodge.Domain.Payouts;
@@ -23,6 +25,7 @@ public class StripeWebhookTests
     private const string ConnectWebhookSecret = "whsec_connect";
 
     private readonly IPayoutRepository _payoutRepository = Substitute.For<IPayoutRepository>();
+    private readonly IBookingRepository _bookingRepository = Substitute.For<IBookingRepository>();
     private readonly StripeWebhookCommandHandler _handler;
 
     public StripeWebhookTests()
@@ -37,20 +40,22 @@ public class StripeWebhookTests
 
     private StripeWebhookCommandHandler CreateHandler(StripeOptions options) =>
         new(
-            Substitute.For<IBookingRepository>(),
+            _bookingRepository,
             _payoutRepository,
             new BookingPayments(
                 Substitute.For<IDbContext>(),
                 _payoutRepository,
                 new BookingPricing(new PricingService(), Options.Create(new PaymentsOptions())),
-                Substitute.For<IDateTimeProvider>()),
+                Substitute.For<IDateTimeProvider>(),
+                NullLogger<BookingPayments>.Instance),
             Substitute.For<IExperienceRepository>(),
             new ExperiencePayments(
                 Substitute.For<IDbContext>(),
                 Substitute.For<IExperienceRepository>(),
                 _payoutRepository,
                 Options.Create(new PaymentsOptions()),
-                Substitute.For<IDateTimeProvider>()),
+                Substitute.For<IDateTimeProvider>(),
+                NullLogger<ExperiencePayments>.Instance),
             Options.Create(options),
             NullLogger<StripeWebhookCommandHandler>.Instance);
 
@@ -120,6 +125,70 @@ public class StripeWebhookTests
 
         result.Error.Code.Should().Be("Stripe.InvalidSignature");
     }
+
+    [Fact]
+    public async Task PaymentOfACancelledBooking_Should_BeRefunded_OnlyOnce()
+    {
+        Booking booking = CreateBooking();
+        booking.Cancel(DateTime.UtcNow).IsSuccess.Should().BeTrue();
+        booking.ClearDomainEvents();
+        StripeWebhookCommand webhook = Signed(CheckoutCompleted(booking, booking.TotalPrice.Amount));
+
+        (await _handler.Handle(webhook, default)).IsSuccess.Should().BeTrue();
+        (await _handler.Handle(webhook, default)).IsSuccess.Should().BeTrue("Stripe repeats deliveries");
+
+        booking.RefundStatus.Should().Be(RefundStatus.Pending);
+        booking.RefundAmount.Should().Be(booking.TotalPrice.Amount);
+        booking.DomainEvents.Should().ContainSingle().Which.Should().Be(new BookingRefundRequestedDomainEvent(booking.Id));
+    }
+
+    [Fact]
+    public async Task PaymentOfAnotherAmount_Should_BeReturned_InsteadOfConfirmingTheBooking()
+    {
+        Booking booking = CreateBooking();
+        booking.ClearDomainEvents();
+        decimal outdated = booking.TotalPrice.Amount - 50;
+
+        (await _handler.Handle(Signed(CheckoutCompleted(booking, outdated)), default)).IsSuccess.Should().BeTrue();
+
+        booking.Status.Should().Be(BookingStatus.Reserved);
+        booking.DomainEvents.Should().ContainSingle().Which.Should()
+            .Be(new UnappliedPaymentReceivedDomainEvent(booking.Id, "pi_test", outdated, "usd"));
+    }
+
+    private Booking CreateBooking()
+    {
+        Apartment apartment = TestApartments.Create();
+        DateOnly start = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(30);
+        DateRange duration = DateRange.Create(start, start.AddDays(2)).Value;
+        Booking booking = Booking.Reserve(
+            apartment, Guid.NewGuid(), duration, 1, null, DateTime.UtcNow, new PricingService().CalculatePrice(apartment, duration)).Value;
+        _bookingRepository.GetByIdAsync(booking.Id, Arg.Any<CancellationToken>()).Returns(booking);
+
+        return booking;
+    }
+
+    private static string CheckoutCompleted(Booking booking, decimal amount) =>
+        $$"""
+        {
+          "id": "evt_checkout",
+          "object": "event",
+          "api_version": "2025-01-27.acacia",
+          "created": 1700000000,
+          "type": "checkout.session.completed",
+          "data": {
+            "object": {
+              "id": "cs_test",
+              "object": "checkout.session",
+              "payment_status": "paid",
+              "payment_intent": "pi_test",
+              "amount_total": {{(long)(amount * 100)}},
+              "currency": "usd",
+              "metadata": { "bookingId": "{{booking.Id}}" }
+            }
+          }
+        }
+        """;
 
     private static string AccountUpdated(string accountId, bool payoutsEnabled) =>
         $$"""

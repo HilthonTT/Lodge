@@ -1,5 +1,6 @@
 ﻿using Hangfire;
 using Lodge.Application.Abstractions.Authentication;
+using Lodge.Application.Abstractions.Messaging;
 using Lodge.BackgroundTasks.Tasks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -29,6 +30,8 @@ public sealed class IntegrationTestWebFactory : WebApplicationFactory<Program>, 
 
     public TestUserIdentifierProvider CurrentUser { get; } = new();
 
+    public TestIntegrationEventPublisher Publisher { get; } = new();
+
     public async ValueTask InitializeAsync()
     {
         await Task.WhenAll(_dbContainer.StartAsync(), _redisContainer.StartAsync());
@@ -54,6 +57,7 @@ public sealed class IntegrationTestWebFactory : WebApplicationFactory<Program>, 
                 ["Database:SeedDemoData"] = "true",
                 // Never talk to a local SMTP server: e-mails are only logged.
                 ["Mail:SmtpServer"] = "",
+                ["BackgroundJobs:Outbox:BatchSize"] = "1000",
                 ["Serilog:WriteTo:1:Name"] = "Console",
             }));
 
@@ -61,6 +65,9 @@ public sealed class IntegrationTestWebFactory : WebApplicationFactory<Program>, 
         {
             services.RemoveAll<IUserIdentifierProvider>();
             services.AddSingleton<IUserIdentifierProvider>(CurrentUser);
+
+            services.RemoveAll<IIntegrationEventPublisher>();
+            services.AddSingleton<IIntegrationEventPublisher>(Publisher);
 
             RemoveBackgroundProcessing(services);
         });

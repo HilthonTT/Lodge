@@ -102,36 +102,7 @@ internal sealed class ApartmentReader(IAssetUrlResolver assetUrlResolver, IOptio
 
         Dictionary<Guid, List<ImageRow>> images = await LoadImagesAsync(connection, rows);
 
-        return [.. rows.Select(row => Map(row, images, new ApartmentResponse
-        {
-            Id = row.Id,
-            Name = row.Name,
-            Description = row.Description,
-            PropertyType = PropertyTypeName(row.PropertyType),
-            Price = row.Price,
-            Currency = row.Currency,
-            CleaningFee = row.CleaningFee,
-            WeekendPrice = row.WeekendPrice,
-            WeeklyDiscountPercent = row.WeeklyDiscountPercent,
-            MonthlyDiscountPercent = row.MonthlyDiscountPercent,
-            Bedrooms = row.Bedrooms,
-            Beds = row.Beds,
-            Bathrooms = row.Bathrooms,
-            MaximumGuestCount = row.MaximumGuestCount,
-            Latitude = row.Latitude,
-            Longitude = row.Longitude,
-            Amenities = AmenityNames(row.Amenities),
-            CheckInTime = row.CheckInTime,
-            CheckOutTime = row.CheckOutTime,
-            PetsAllowed = row.PetsAllowed,
-            SmokingAllowed = row.SmokingAllowed,
-            PartiesAllowed = row.PartiesAllowed,
-            HouseRules = row.HouseRules,
-            InstantBook = row.InstantBook,
-            CancellationPolicy = row.CancellationPolicy,
-            MinNights = row.MinNights,
-            MaxNights = row.MaxNights,
-        }))];
+        return [.. rows.Select(row => Map<ApartmentResponse>(row, images))];
     }
 
     /// <summary>
@@ -152,40 +123,14 @@ internal sealed class ApartmentReader(IAssetUrlResolver assetUrlResolver, IOptio
         ApartmentRow row = rows[0];
         Dictionary<Guid, List<ImageRow>> images = await LoadImagesAsync(connection, rows);
 
-        return Map(row, images, new HostListingResponse
-        {
-            Id = row.Id,
-            Name = row.Name,
-            Description = row.Description,
-            PropertyType = PropertyTypeName(row.PropertyType),
-            Price = row.Price,
-            Currency = row.Currency,
-            CleaningFee = row.CleaningFee,
-            WeekendPrice = row.WeekendPrice,
-            WeeklyDiscountPercent = row.WeeklyDiscountPercent,
-            MonthlyDiscountPercent = row.MonthlyDiscountPercent,
-            Bedrooms = row.Bedrooms,
-            Beds = row.Beds,
-            Bathrooms = row.Bathrooms,
-            MaximumGuestCount = row.MaximumGuestCount,
-            Latitude = row.Latitude,
-            Longitude = row.Longitude,
-            Amenities = AmenityNames(row.Amenities),
-            CheckInTime = row.CheckInTime,
-            CheckOutTime = row.CheckOutTime,
-            PetsAllowed = row.PetsAllowed,
-            SmokingAllowed = row.SmokingAllowed,
-            PartiesAllowed = row.PartiesAllowed,
-            HouseRules = row.HouseRules,
-            InstantBook = row.InstantBook,
-            CancellationPolicy = row.CancellationPolicy,
-            MinNights = row.MinNights,
-            MaxNights = row.MaxNights,
-            CheckInInstructions = row.CheckInInstructions,
-            IsListed = row.IsListed,
-            CreatedOnUtc = row.CreatedOnUtc,
-            ModifiedOnUtc = row.ModifiedOnUtc,
-        });
+        HostListingResponse response = Map<HostListingResponse>(row, images);
+
+        response.CheckInInstructions = row.CheckInInstructions;
+        response.IsListed = row.IsListed;
+        response.CreatedOnUtc = row.CreatedOnUtc;
+        response.ModifiedOnUtc = row.ModifiedOnUtc;
+
+        return response;
     }
 
     /// <summary>
@@ -226,9 +171,40 @@ internal sealed class ApartmentReader(IAssetUrlResolver assetUrlResolver, IOptio
         return images.GroupBy(image => image.ApartmentId).ToDictionary(group => group.Key, group => group.ToList());
     }
 
-    private T Map<T>(ApartmentRow row, Dictionary<Guid, List<ImageRow>> images, T response)
-        where T : ApartmentResponse
+    private T Map<T>(ApartmentRow row, Dictionary<Guid, List<ImageRow>> images)
+        where T : ApartmentResponse, new()
     {
+        var response = new T
+        {
+            Id = row.Id,
+            Name = row.Name,
+            Description = row.Description,
+            PropertyType = PropertyTypeName(row.PropertyType),
+            Price = row.Price,
+            Currency = row.Currency,
+            CleaningFee = row.CleaningFee,
+            WeekendPrice = row.WeekendPrice,
+            WeeklyDiscountPercent = row.WeeklyDiscountPercent,
+            MonthlyDiscountPercent = row.MonthlyDiscountPercent,
+            Bedrooms = row.Bedrooms,
+            Beds = row.Beds,
+            Bathrooms = row.Bathrooms,
+            MaximumGuestCount = row.MaximumGuestCount,
+            Latitude = row.Latitude,
+            Longitude = row.Longitude,
+            Amenities = AmenityNames(row.Amenities),
+            CheckInTime = row.CheckInTime,
+            CheckOutTime = row.CheckOutTime,
+            PetsAllowed = row.PetsAllowed,
+            SmokingAllowed = row.SmokingAllowed,
+            PartiesAllowed = row.PartiesAllowed,
+            HouseRules = row.HouseRules,
+            InstantBook = row.InstantBook,
+            CancellationPolicy = row.CancellationPolicy,
+            MinNights = row.MinNights,
+            MaxNights = row.MaxNights,
+        };
+
         List<ApartmentImageResponse> photos = images.TryGetValue(row.Id, out List<ImageRow>? imageRows)
             ? [.. imageRows.Select(image => new ApartmentImageResponse(image.Id, ImageUrl(image.Id, image.Path)))]
             : [];

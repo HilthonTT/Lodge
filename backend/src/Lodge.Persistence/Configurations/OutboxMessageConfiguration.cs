@@ -16,5 +16,10 @@ internal sealed class OutboxMessageConfiguration : IEntityTypeConfiguration<Outb
         builder.HasKey(outboxMessage => outboxMessage.Id);
 
         builder.Property(o => o.Content).HasColumnType("jsonb");
+
+        // The job polls for waiting messages every few seconds; processed ones stay in the table but not in the index.
+        builder.HasIndex(o => o.CreatedOnUtc)
+            .HasFilter("processed_on_utc IS NULL")
+            .HasDatabaseName("ix_outbox_messages_pending");
     }
 }

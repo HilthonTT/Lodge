@@ -29,8 +29,15 @@ internal sealed class LoginCommandHandler(
 
         User? user = await userRepository.GetByEmailAsync(emailResult.Value, cancellationToken);
 
-        // Accounts without a password (social login only) fail like a wrong password.
-        if (user is null || !user.VerifyPasswordHash(request.Password, passwordHashChecker))
+        // Unknown accounts and accounts without a password (social login only) fail like a wrong password.
+        if (user is not { HasPassword: true })
+        {
+            passwordHashChecker.SimulateCheck(request.Password);
+
+            return Result.Failure<LoginResponse>(AuthenticationErrors.InvalidEmailOrPassword);
+        }
+
+        if (!user.VerifyPasswordHash(request.Password, passwordHashChecker))
         {
             return Result.Failure<LoginResponse>(AuthenticationErrors.InvalidEmailOrPassword);
         }

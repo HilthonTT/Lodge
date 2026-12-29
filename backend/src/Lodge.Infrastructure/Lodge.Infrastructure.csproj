@@ -13,6 +13,7 @@
     <PackageReference Include="Hangfire.PostgreSql" />
     <PackageReference Include="MailKit" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" />
     <PackageReference Include="Microsoft.Extensions.Caching.StackExchangeRedis" />
     <PackageReference Include="RabbitMQ.Client" />
   </ItemGroup>
@@ -24,6 +25,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Lodge.ArchitectureTests" />
     <InternalsVisibleTo Include="Lodge.Application.UnitTests" />
+    <InternalsVisibleTo Include="Lodge.Application.IntegrationTests" />
     <InternalsVisibleTo Include="Lodge.Api.FunctionalTests" />
   </ItemGroup>
 

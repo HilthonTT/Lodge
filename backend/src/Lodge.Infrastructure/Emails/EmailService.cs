@@ -15,6 +15,8 @@ namespace Lodge.Infrastructure.Emails;
 /// </summary>
 internal sealed partial class EmailService(IOptions<MailOptions> options, ILogger<EmailService> logger) : IEmailService
 {
+    private const int ImplicitTlsPort = 465;
+
     public async Task SendEmailAsync(MailRequest mailRequest, CancellationToken cancellationToken = default)
     {
         MailOptions mailOptions = options.Value;
@@ -36,7 +38,7 @@ internal sealed partial class EmailService(IOptions<MailOptions> options, ILogge
         await smtpClient.ConnectAsync(
             mailOptions.SmtpServer!,
             mailOptions.SmtpPort,
-            SecureSocketOptions.StartTlsWhenAvailable,
+            GetSocketOptions(mailOptions),
             cancellationToken);
 
         if (!string.IsNullOrEmpty(mailOptions.SmtpPassword))
@@ -49,6 +51,21 @@ internal sealed partial class EmailService(IOptions<MailOptions> options, ILogge
 
         await smtpClient.SendAsync(new SendRequest(message), cancellationToken);
         await smtpClient.DisconnectAsync(true, cancellationToken);
+    }
+
+    /// <summary>
+    /// The password is only ever sent over TLS; servers without a password (Mailpit) may do without.
+    /// </summary>
+    internal static SecureSocketOptions GetSocketOptions(MailOptions options)
+    {
+        if (options.SmtpPort == ImplicitTlsPort)
+        {
+            return SecureSocketOptions.SslOnConnect;
+        }
+
+        return string.IsNullOrEmpty(options.SmtpPassword)
+            ? SecureSocketOptions.StartTlsWhenAvailable
+            : SecureSocketOptions.StartTls;
     }
 
     [LoggerMessage(

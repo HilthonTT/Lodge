@@ -156,7 +156,7 @@ internal sealed class ConversationService(
             SystemEvents.BookingReserved => $"Booked {dates}. The reservation is confirmed once paid.",
             SystemEvents.BookingAccepted => $"The host accepted the request for {dates}.",
             SystemEvents.BookingDeclined => $"The request for {dates} was declined.",
-            SystemEvents.BookingExpired => $"The request for {dates} expired: the host did not respond in time.",
+            SystemEvents.BookingExpired => $"The booking for {dates} expired: it was not accepted or paid in time.",
             SystemEvents.BookingConfirmed => $"The booking for {dates} is paid and confirmed.",
             SystemEvents.BookingCancelledByGuest => $"The guest cancelled the booking for {dates}.",
             SystemEvents.BookingCancelledByHost => $"The host cancelled the booking for {dates}.",

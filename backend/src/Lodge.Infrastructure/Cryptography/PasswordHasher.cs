@@ -60,6 +60,15 @@ internal sealed class PasswordHasher : IPasswordHasher, IPasswordHashChecker
         return CryptographicOperations.FixedTimeEquals(actualSubkey, expectedSubkey);
     }
 
+    /// <inheritdoc />
+    public void SimulateCheck(string? providedPassword)
+    {
+        if (!string.IsNullOrEmpty(providedPassword))
+        {
+            _ = Hash(providedPassword, DefaultIterations);
+        }
+    }
+
     /// <summary>
     /// Hashes the password with the specified iteration count.
     /// </summary>

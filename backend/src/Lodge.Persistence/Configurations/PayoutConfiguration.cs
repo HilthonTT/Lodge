@@ -47,5 +47,8 @@ internal sealed class PayoutConfiguration : IEntityTypeConfiguration<Payout>
             "ck_payouts_one_source",
             "(booking_id IS NULL) <> (experience_booking_id IS NULL)"));
         builder.HasOne<User>().WithMany().HasForeignKey(payout => payout.HostId).OnDelete(DeleteBehavior.Restrict);
+
+        // Optimistic concurrency (PostgreSQL xmin): paying and cancelling cannot overwrite each other.
+        builder.Property<uint>("Version").IsRowVersion();
     }
 }

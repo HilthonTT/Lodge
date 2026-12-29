@@ -9,6 +9,12 @@ public interface IPayoutRepository
 
     Task<Payout?> GetByExperienceBookingIdAsync(Guid experienceBookingId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Loads a payout and locks its row until the transaction ends, so that paying it and adjusting it for a
+    /// cancellation cannot overlap.
+    /// </summary>
+    Task<Payout?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken = default);
+
     Task<PayoutAccount?> GetAccountByUserIdAsync(Guid userId, CancellationToken cancellationToken = default);
 
     Task<PayoutAccount?> GetAccountByExternalIdAsync(string externalAccountId, CancellationToken cancellationToken = default);

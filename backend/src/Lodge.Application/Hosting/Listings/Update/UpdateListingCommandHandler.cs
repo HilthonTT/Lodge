@@ -14,26 +14,14 @@ internal sealed class UpdateListingCommandHandler(
 {
     public async Task<Result> Handle(UpdateListingCommand request, CancellationToken cancellationToken)
     {
-        Result<HostCaller> caller = await hostAccess.GetCallerAsync(cancellationToken);
+        var managed = await HostListings.GetManagedAsync(hostAccess, apartmentRepository, request.ApartmentId, cancellationToken);
 
-        if (caller.IsFailure)
+        if (managed.IsFailure)
         {
-            return caller;
+            return managed;
         }
 
-        Apartment? apartment = await apartmentRepository.GetByIdAsync(request.ApartmentId, cancellationToken);
-
-        if (apartment is null)
-        {
-            return Result.Failure(ApartmentErrors.NotFound(request.ApartmentId));
-        }
-
-        Result access = caller.Value.EnsureCanManage(apartment);
-
-        if (access.IsFailure)
-        {
-            return access;
-        }
+        (HostCaller caller, Apartment apartment) = managed.Value;
 
         Result<ListingDetails> details = ListingMapper.ToDetails(request.Listing);
 
@@ -53,7 +41,7 @@ internal sealed class UpdateListingCommandHandler(
             blobService,
             apartment,
             request.Listing.ImageIds,
-            caller.Value.UserId,
+            caller.UserId,
             cancellationToken);
 
         if (images.IsFailure)

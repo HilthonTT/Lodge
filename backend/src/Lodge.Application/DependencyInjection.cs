@@ -79,6 +79,7 @@ public static class DependencyInjection
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddSingleton<StripeClientProvider>();
+        services.AddSingleton<StripeCheckoutSessions>();
 
         services.AddOptions<PaymentsOptions>()
             .BindConfiguration(PaymentsOptions.SectionName)

@@ -24,21 +24,20 @@ internal sealed partial class RefundProcessor(
             return;
         }
 
-        try
-        {
-            string refundId = await paymentGateways.For(booking.PaymentIntentId).RefundAsync(
-                booking.PaymentIntentId,
-                booking.RefundAmount.Value,
-                booking.TotalPrice.Currency.Code,
-                booking.Id.ToString(),
-                cancellationToken);
+        string? refundId = await TryRefundAsync(
+            booking.PaymentIntentId,
+            booking.RefundAmount.Value,
+            booking.TotalPrice.Currency.Code,
+            booking.Id.ToString(),
+            cancellationToken);
 
-            booking.MarkRefundSucceeded(refundId, dateTimeProvider.UtcNow);
-        }
-        catch (StripeException exception)
+        if (refundId is null)
         {
-            LogRefundFailed(logger, exception, booking.Id);
             booking.MarkRefundFailed();
+        }
+        else
+        {
+            booking.MarkRefundSucceeded(refundId, dateTimeProvider.UtcNow);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
@@ -53,26 +52,80 @@ internal sealed partial class RefundProcessor(
             return;
         }
 
-        try
-        {
-            string refundId = await paymentGateways.For(booking.PaymentIntentId).RefundAsync(
-                booking.PaymentIntentId,
-                booking.RefundAmount.Value,
-                booking.Currency,
-                $"experience-{booking.Id}",
-                cancellationToken);
+        string? refundId = await TryRefundAsync(
+            booking.PaymentIntentId,
+            booking.RefundAmount.Value,
+            booking.Currency,
+            $"experience-{booking.Id}",
+            cancellationToken);
 
-            booking.MarkRefundSucceeded(refundId, dateTimeProvider.UtcNow);
-        }
-        catch (StripeException exception)
+        if (refundId is null)
         {
-            LogRefundFailed(logger, exception, booking.Id);
             booking.MarkRefundFailed();
+        }
+        else
+        {
+            booking.MarkRefundSucceeded(refundId, dateTimeProvider.UtcNow);
         }
 
         await unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "The refund of booking {BookingId} failed")]
-    private static partial void LogRefundFailed(ILogger logger, Exception exception, Guid bookingId);
+    public async Task ProcessUnappliedPaymentAsync(
+        string paymentIntentId,
+        decimal amount,
+        string currency,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await paymentGateways.For(paymentIntentId).RefundAsync(
+                paymentIntentId,
+                amount,
+                currency,
+                $"unapplied-{paymentIntentId}",
+                cancellationToken);
+
+            LogUnappliedPaymentRefunded(logger, paymentIntentId);
+        }
+        catch (StripeException exception) when (PaymentFailures.IsAlreadyRefunded(exception))
+        {
+            // The event was delivered again after Stripe forgot the idempotency key.
+        }
+    }
+
+    /// <summary>
+    /// Sends a refund.
+    /// </summary>
+    /// <returns>The refund id, or null when the provider rejected the refund. Transient failures are thrown, so the
+    /// message is delivered again and the refund stays pending.</returns>
+    private async Task<string?> TryRefundAsync(
+        string paymentIntentId,
+        decimal amount,
+        string currency,
+        string idempotencyKey,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await paymentGateways.For(paymentIntentId).RefundAsync(
+                paymentIntentId,
+                amount,
+                currency,
+                idempotencyKey,
+                cancellationToken);
+        }
+        catch (StripeException exception) when (!PaymentFailures.IsTransient(exception, cancellationToken))
+        {
+            LogRefundFailed(logger, exception, paymentIntentId);
+
+            return null;
+        }
+    }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "The refund of payment {PaymentIntentId} was rejected")]
+    private static partial void LogRefundFailed(ILogger logger, Exception exception, string paymentIntentId);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Refunded the unapplied payment {PaymentIntentId}")]
+    private static partial void LogUnappliedPaymentRefunded(ILogger logger, string paymentIntentId);
 }

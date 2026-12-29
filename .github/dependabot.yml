@@ -8,12 +8,9 @@ updates:
       dotnet:
         patterns: ["*"]
     ignore:
-      # Stay on EF Core 10 until Npgsql.EntityFrameworkCore.PostgreSQL and
-      # EFCore.NamingConventions ship stable EF Core 11 versions.
+      # Major EF Core versions are upgraded by hand, together with Npgsql.EntityFrameworkCore.PostgreSQL and
+      # EFCore.NamingConventions.
       - dependency-name: "Microsoft.EntityFrameworkCore*"
-        update-types: ["version-update:semver-major"]
-      # Newer majors are commercially licensed.
-      - dependency-name: "MediatR"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: npm

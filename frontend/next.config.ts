@@ -26,6 +26,14 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
+          // No script-src: Next.js needs per-request nonces for that, which would make every page dynamic.
+          {
+            key: "Content-Security-Policy",
+            value: "base-uri 'self'; object-src 'none'; form-action 'self'; frame-ancestors 'none'",
+          },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          // Browsers ignore this header on plain HTTP, so it does not affect local development.
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
         ],
       },
     ];

@@ -9,7 +9,6 @@ using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Experiences;
 using Lodge.Domain.Users;
 using Microsoft.Extensions.Options;
-using Stripe.Checkout;
 
 namespace Lodge.Application.Experiences.Checkout;
 
@@ -17,9 +16,8 @@ internal sealed class ExperienceCheckoutCommandHandler(
     IUserIdentifierProvider userIdentifierProvider,
     IUserRepository userRepository,
     IExperienceRepository experienceRepository,
-    StripeClientProvider stripeClientProvider,
+    StripeCheckoutSessions checkoutSessions,
     IPaymentModeProvider paymentModeProvider,
-    IOptions<StripeOptions> stripeOptions,
     IOptions<AppOptions> appOptions) : ICommandHandler<ExperienceCheckoutCommand, CheckoutResponse>
 {
     internal const string ExperienceBookingIdMetadataKey = "experienceBookingId";
@@ -28,7 +26,7 @@ internal sealed class ExperienceCheckoutCommandHandler(
     {
         bool simulated = paymentModeProvider.Mode == PaymentMode.Simulated;
 
-        if (!simulated && !stripeClientProvider.IsConfigured)
+        if (!simulated && !checkoutSessions.IsConfigured)
         {
             return Result.Failure<CheckoutResponse>(StripeErrors.NotConfigured);
         }
@@ -56,42 +54,21 @@ internal sealed class ExperienceCheckoutCommandHandler(
         User user = (await userRepository.GetByIdAsync(userId, cancellationToken))!;
         Experience? experience = await experienceRepository.GetByIdAsync(booking.ExperienceId, cancellationToken);
 
-        string returnUrl = stripeOptions.Value.ReturnUrl;
-
-        var sessionOptions = new SessionCreateOptions
-        {
-            Mode = "payment",
-            SuccessUrl = returnUrl,
-            CancelUrl = returnUrl,
-            CustomerEmail = user.Email.Value,
-            ClientReferenceId = booking.Id.ToString(),
-            LineItems =
-            [
-                new SessionLineItemOptions
+        string url = await checkoutSessions.CreateAsync(
+            new CheckoutItem(
+                booking.Id,
+                user.Email.Value,
+                booking.TotalPrice,
+                booking.Currency,
+                experience?.Title ?? "Experience",
+                $"{booking.SessionStartsAtUtc:yyyy-MM-dd HH:mm} UTC – {booking.GuestCount} guest(s)",
+                new Dictionary<string, string>
                 {
-                    Quantity = 1,
-                    PriceData = new SessionLineItemPriceDataOptions
-                    {
-                        Currency = booking.Currency.ToLowerInvariant(),
-                        UnitAmount = StripePaymentGateway.ToMinorUnits(booking.TotalPrice),
-                        ProductData = new SessionLineItemPriceDataProductDataOptions
-                        {
-                            Name = experience?.Title ?? "Experience",
-                            Description = $"{booking.SessionStartsAtUtc:yyyy-MM-dd HH:mm} UTC – {booking.GuestCount} guest(s)",
-                        },
-                    },
-                },
-            ],
-            Metadata = new Dictionary<string, string>
-            {
-                [ExperienceBookingIdMetadataKey] = booking.Id.ToString(),
-                ["userId"] = userId.ToString(),
-            },
-        };
+                    [ExperienceBookingIdMetadataKey] = booking.Id.ToString(),
+                    ["userId"] = userId.ToString(),
+                }),
+            cancellationToken);
 
-        Session session = await new SessionService(stripeClientProvider.Client)
-            .CreateAsync(sessionOptions, cancellationToken: cancellationToken);
-
-        return new CheckoutResponse(session.Url);
+        return new CheckoutResponse(url);
     }
 }

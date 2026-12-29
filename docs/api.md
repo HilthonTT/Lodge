@@ -147,7 +147,8 @@ Some domain rules return a single validation error directly, with `title` set to
 | Request binding failure | 400 (or the framework's status code, e.g. 413), with the title `Request.InvalidBody` for a missing or malformed JSON/form body and `Request.InvalidParameter` for a missing or wrongly typed route, query or header value (e.g. `/apartments/search?guestCount=abc`). `detail` names the parameter. |
 
 * A missing or invalid JWT returns `401` with a generic problem body (`"title": "Unauthorized"`). Role failures return `403` the same way (`"title": "Forbidden"`).
-* The gateway returns `429` (empty body) when an IP exceeds its rate limit (600 requests per minute by default). The SignalR hub is exempt.
+* The gateway returns `429` (empty body) when an IP exceeds its rate limit (600 requests per minute by default, 20 for sign-in, registration, password reset and e-mail verification). The SignalR hub is exempt.
+* Any write can return `409 Request.ConcurrentUpdate` when another request changed the same data at the same moment. Reload and try again.
 
 The tables below list the important error codes for each section. The OpenAPI document and the `*Errors.cs` / `ValidationErrors.cs` files have the full catalogue.
 
@@ -477,7 +478,7 @@ The mode is resolved from `Payments:Mode`; see [development.md](development.md#p
 
 | Event | Effect |
 | --- | --- |
-| `checkout.session.completed` with `payment_status = paid`, or `checkout.session.async_payment_succeeded` | Records the payment intent and the amount paid, moves the booking from 1 to **2 Confirmed** and schedules the host payout. Experience bookings are confirmed the same way, matched through the session metadata. |
+| `checkout.session.completed` with `payment_status = paid`, or `checkout.session.async_payment_succeeded` | Records the payment intent and the amount paid, moves the booking from 1 to **2 Confirmed** and schedules the host payout. Experience bookings are confirmed the same way, matched through the session metadata. A payment that can't be applied (closed or already paid booking, or another amount than the current price) is refunded in full. |
 | `account.updated` (Connect) | Updates the host's payout account. When payouts become enabled, the account turns **Active** and payouts that are on hold are paid right away. |
 | Anything else | Acknowledged and ignored. |
 
@@ -522,7 +523,7 @@ The host's payout shrinks to the part of the stay that isn't refunded, minus the
 | `None` | Nothing to refund: the booking is unpaid or not cancelled, or the refund is 0 %. |
 | `Pending` | The refund was requested from the payment provider. It changes to `Succeeded` or `Failed` asynchronously, usually within seconds (outbox → RabbitMQ → refund processor). |
 | `Succeeded` | Refunded. The guest gets a `RefundSucceeded` notification. |
-| `Failed` | The provider call failed. The error is logged; there is no automatic retry. |
+| `Failed` | The provider rejected the refund. The error is logged; there is no automatic retry. Temporary problems are retried while the status stays `Pending`. |
 | `Manual` | The booking was paid before payment tracking existed (no payment intent), so it has to be refunded by hand. |
 
 | Errors | |
@@ -629,7 +630,7 @@ Calendar errors: validation `Apartment.InvalidCalendarRange`, `Calendar.NothingT
 | PUT | `/hosting/bookings/{bookingId}/cancel` | `204`. **2 → 4 Cancelled** with a full refund. See [Cancellations and refunds](#cancellations-and-refunds). |
 | POST | `/hosting/bookings/{bookingId}/guest-review` | See [Reviews](#reviews). |
 
-Requests the host doesn't answer in time move to **7 Expired** (the `expire-booking-requests` job). Errors: `400 Booking.NotPendingApproval`, `Booking.AlreadyStarted`, `Booking.NotConfirmed`, `403 Apartment.NotOwner`, `404 Booking.NotFound`.
+Requests the host doesn't answer in time, and reservations the guest doesn't pay within 24 h of being accepted, move to **7 Expired** (the `expire-booking-requests` job). Errors: `400 Booking.NotPendingApproval`, `Booking.AlreadyStarted`, `Booking.NotConfirmed`, `403 Apartment.NotOwner`, `404 Booking.NotFound`.
 
 ### Payouts
 
@@ -848,7 +849,7 @@ Errors: `403 User.InvalidPermissions`, `404 Blob.NotFound`; validation `UploadFi
 
 | Route | Description |
 | --- | --- |
-| `GET /health` | Detailed JSON health report: PostgreSQL, Redis, blob storage, RabbitMQ, Hangfire. |
+| `GET /health` | Checks PostgreSQL, Redis, blob storage, RabbitMQ and Hangfire. A detailed JSON report in Development; elsewhere only the overall status (`Healthy`, `Degraded` or `Unhealthy`), because the gateway makes it public. |
 | `GET /health/live` | Liveness probe; runs no checks. |
 | `GET /gateway/health` | The gateway's own probe, only available on port 8000. `/health` on the gateway is proxied to the API. |
 
@@ -866,7 +867,7 @@ Errors: `403 User.InvalidPermissions`, `404 Blob.NotFound`; validation `UploadFi
 | 4 | Cancelled | Cancelled by the guest or the host (see `cancelledByHost`). |
 | 5 | Completed | The stay has ended. |
 | 6 | PendingApproval | A request to book; the dates are held until the host responds. |
-| 7 | Expired | The host didn't answer the request in time. |
+| 7 | Expired | The host didn't answer the request in time, or the guest didn't pay the reservation in time. |
 
 Statuses 6, 1, 2 and 5 make nights unavailable to other guests.
 
@@ -913,7 +914,7 @@ Payout account `status`: `NotConnected`, `Pending` (onboarding started), `Active
 | `BookingReserved` | An instant booking was made (status 1). |
 | `BookingAccepted` | The host accepted the request. |
 | `BookingDeclined` | The host (or an admin) declined it. |
-| `BookingExpired` | The request expired. |
+| `BookingExpired` | The request or unpaid reservation expired. |
 | `BookingConfirmed` | The booking was paid. |
 | `BookingDatesChanged` | The guest changed the dates. |
 | `BookingCancelledByGuest` | The guest cancelled. |

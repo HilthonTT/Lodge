@@ -14,6 +14,12 @@ internal sealed class PayoutRepository(LodgeDbContext context) : IPayoutReposito
     public Task<Payout?> GetByExperienceBookingIdAsync(Guid experienceBookingId, CancellationToken cancellationToken = default) =>
         context.Payouts.FirstOrDefaultAsync(payout => payout.ExperienceBookingId == experienceBookingId, cancellationToken);
 
+    public Task<Payout?> GetForUpdateAsync(Guid id, CancellationToken cancellationToken = default) =>
+        // xmin is a system column, which "*" does not include.
+        context.Payouts
+            .FromSql($"SELECT *, xmin FROM payouts WHERE id = {id} FOR UPDATE")
+            .FirstOrDefaultAsync(cancellationToken);
+
     public Task<PayoutAccount?> GetAccountByUserIdAsync(Guid userId, CancellationToken cancellationToken = default) =>
         context.PayoutAccounts.FirstOrDefaultAsync(account => account.UserId == userId, cancellationToken);
 

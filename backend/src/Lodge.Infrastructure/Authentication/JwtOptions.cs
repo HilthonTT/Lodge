@@ -23,6 +23,12 @@ public sealed class JwtOptions
     [MinLength(32)]
     public string SecurityKey { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Gets a value indicating whether the key is the one in this repository (<c>appsettings.Development.json</c> and
+    /// <c>docker-compose.yml</c>). Anyone can sign tokens with it, so it is only accepted in Development.
+    /// </summary>
+    public bool UsesDevelopmentKey => SecurityKey.StartsWith("development-only", StringComparison.OrdinalIgnoreCase);
+
     [Range(1, 7 * 24 * 60)]
     public int TokenExpirationInMinutes { get; set; } = 60;
 }
