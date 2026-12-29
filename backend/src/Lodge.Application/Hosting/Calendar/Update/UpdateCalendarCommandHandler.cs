@@ -1,4 +1,5 @@
 using Lodge.Application.Abstractions.Messaging;
+using Lodge.Application.Hosting.Listings;
 using Lodge.Domain.Apartments;
 using Lodge.Domain.Core.Primitives;
 
@@ -12,26 +13,14 @@ internal sealed class UpdateCalendarCommandHandler(
 {
     public async Task<Result> Handle(UpdateCalendarCommand request, CancellationToken cancellationToken)
     {
-        Result<HostCaller> caller = await hostAccess.GetCallerAsync(cancellationToken);
+        var managed = await HostListings.GetManagedAsync(hostAccess, apartmentRepository, request.ApartmentId, cancellationToken);
 
-        if (caller.IsFailure)
+        if (managed.IsFailure)
         {
-            return caller;
+            return managed;
         }
 
-        Apartment? apartment = await apartmentRepository.GetByIdAsync(request.ApartmentId, cancellationToken);
-
-        if (apartment is null)
-        {
-            return Result.Failure(ApartmentErrors.NotFound(request.ApartmentId));
-        }
-
-        Result access = caller.Value.EnsureCanManage(apartment);
-
-        if (access.IsFailure)
-        {
-            return access;
-        }
+        Apartment apartment = managed.Value.Apartment;
 
         if (request.From < DateOnly.FromDateTime(dateTimeProvider.UtcNow))
         {

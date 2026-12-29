@@ -5,11 +5,11 @@ namespace Lodge.Contracts.Apartments;
 /// </summary>
 public sealed class HostListingResponse : ApartmentResponse
 {
-    public string? CheckInInstructions { get; init; }
+    public string? CheckInInstructions { get; set; }
 
-    public bool IsListed { get; init; }
+    public bool IsListed { get; set; }
 
-    public DateTime CreatedOnUtc { get; init; }
+    public DateTime CreatedOnUtc { get; set; }
 
-    public DateTime? ModifiedOnUtc { get; init; }
+    public DateTime? ModifiedOnUtc { get; set; }
 }

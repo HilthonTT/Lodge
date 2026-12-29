@@ -2,6 +2,7 @@ using System.Data;
 using Lodge.Application.Abstractions.Data;
 using Lodge.Application.Abstractions.Messaging;
 using Lodge.Application.Apartments;
+using Lodge.Application.Hosting.Listings;
 using Lodge.Contracts.Apartments;
 using Lodge.Domain.Apartments;
 using Lodge.Domain.Core.Primitives;
@@ -18,26 +19,14 @@ internal sealed class GetHostCalendarQueryHandler(
         GetHostCalendarQuery request,
         CancellationToken cancellationToken)
     {
-        Result<HostCaller> caller = await hostAccess.GetCallerAsync(cancellationToken);
+        var managed = await HostListings.GetManagedAsync(hostAccess, apartmentRepository, request.ApartmentId, cancellationToken);
 
-        if (caller.IsFailure)
+        if (managed.IsFailure)
         {
-            return Result.Failure<List<HostCalendarDayResponse>>(caller.Error);
+            return Result.Failure<List<HostCalendarDayResponse>>(managed.Error);
         }
 
-        Apartment? apartment = await apartmentRepository.GetByIdAsync(request.ApartmentId, cancellationToken);
-
-        if (apartment is null)
-        {
-            return Result.Failure<List<HostCalendarDayResponse>>(ApartmentErrors.NotFound(request.ApartmentId));
-        }
-
-        Result access = caller.Value.EnsureCanManage(apartment);
-
-        if (access.IsFailure)
-        {
-            return Result.Failure<List<HostCalendarDayResponse>>(access.Error);
-        }
+        Apartment apartment = managed.Value.Apartment;
 
         using IDbConnection connection = await factory.GetOpenConnectionAsync(cancellationToken);
 
