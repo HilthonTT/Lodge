@@ -29,7 +29,8 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
           alt=""
           fill
           priority
-          sizes="50vw"
+          // The 2:3 photo covers the panel, so on tall screens the height decides how wide it is drawn.
+          sizes="(min-width: 1024px) max(50vw, 67vh), 1px"
           className="object-cover"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
