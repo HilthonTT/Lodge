@@ -37,8 +37,9 @@ internal sealed class UnitOfWorkPipelineBehavior<TRequest, TResponse>(IUnitOfWor
         await unitOfWork.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        // Realtime events are pushed only once the data they describe is committed.
-        await realtimeOutbox.FlushAsync(cancellationToken);
+        // Realtime events are pushed only once the data they describe is committed, also when this client has gone:
+        // they are meant for others too.
+        await realtimeOutbox.FlushAsync(CancellationToken.None);
 
         return response;
     }
