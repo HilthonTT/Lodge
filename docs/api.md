@@ -478,7 +478,7 @@ The mode is resolved from `Payments:Mode`; see [development.md](development.md#p
 
 | Event | Effect |
 | --- | --- |
-| `checkout.session.completed` with `payment_status = paid`, or `checkout.session.async_payment_succeeded` | Records the payment intent and the amount paid, moves the booking from 1 to **2 Confirmed** and schedules the host payout. Experience bookings are confirmed the same way, matched through the session metadata. |
+| `checkout.session.completed` with `payment_status = paid`, or `checkout.session.async_payment_succeeded` | Records the payment intent and the amount paid, moves the booking from 1 to **2 Confirmed** and schedules the host payout. Experience bookings are confirmed the same way, matched through the session metadata. A payment that can't be applied (closed or already paid booking, or another amount than the current price) is refunded in full. |
 | `account.updated` (Connect) | Updates the host's payout account. When payouts become enabled, the account turns **Active** and payouts that are on hold are paid right away. |
 | Anything else | Acknowledged and ignored. |
 
@@ -523,7 +523,7 @@ The host's payout shrinks to the part of the stay that isn't refunded, minus the
 | `None` | Nothing to refund: the booking is unpaid or not cancelled, or the refund is 0 %. |
 | `Pending` | The refund was requested from the payment provider. It changes to `Succeeded` or `Failed` asynchronously, usually within seconds (outbox → RabbitMQ → refund processor). |
 | `Succeeded` | Refunded. The guest gets a `RefundSucceeded` notification. |
-| `Failed` | The provider call failed. The error is logged; there is no automatic retry. |
+| `Failed` | The provider rejected the refund. The error is logged; there is no automatic retry. Temporary problems are retried while the status stays `Pending`. |
 | `Manual` | The booking was paid before payment tracking existed (no payment intent), so it has to be refunded by hand. |
 
 | Errors | |

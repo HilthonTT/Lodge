@@ -207,7 +207,8 @@ stateDiagram-v2
 
 * **Stay payout.** The stay subtotal (nights − discount + up-charge + cleaning fee) minus `Payments:HostServiceFeePercent` (3 %). The guest service fee and the taxes stay with the platform. It is scheduled for check-in + 1 day.
 * **Experience payout.** The price of the spots minus the host fee, scheduled for the day after the session. A refunded cancellation cancels it; a late cancellation (no refund) keeps it.
-* **Failures.** Failed transfers aren't retried automatically.
+* **Failures.** A transfer the provider rejects becomes `Failed` and isn't retried automatically. After a temporary problem (network, timeout, rate limit, provider outage) the payout stays scheduled for the next daily run.
+* **Locking.** Every payout is paid in its own transaction with its row locked, so a simultaneous cancellation or second instance can't interfere.
 
 ## Refund pipeline
 
@@ -231,10 +232,14 @@ sequenceDiagram
     alt success
         R->>DB: refundStatus = Succeeded, refund id
         R-->>MQ: RefundSucceeded → notification to the guest
-    else provider error
+    else rejected by the provider
         R->>DB: refundStatus = Failed (logged, no automatic retry)
+    else temporary problem
+        R-->>MQ: stays Pending, delivered again later
     end
 ```
+
+Payments that can't be applied are refunded in full through the same pipeline: the booking was cancelled, declined or already paid, or its price changed after the checkout started. When the booking was closed before it was paid, the payment and refund are recorded on it. Otherwise an `UnappliedPaymentReceived` event refunds the payment and only the log mentions it.
 
 * **Refundable amount.** The policy percentage is applied to the nights after the discount plus the up-charge. The cleaning fee is always refunded, the service fee only at 100 %, and taxes in proportion.
 * **When no refund is requested.** An unpaid booking (status 6 or 1) has nothing to refund. A paid booking with a 0 % refund keeps `refundStatus = None`. A booking paid before payment tracking existed gets `Manual`.

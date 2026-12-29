@@ -4,6 +4,7 @@ using Lodge.Domain.Bookings;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Payouts;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace Lodge.Application.Payments;
 
@@ -11,11 +12,12 @@ namespace Lodge.Application.Payments;
 /// The money side of the booking lifecycle: confirming a paid booking schedules the host payout, and cancelling a
 /// booking adjusts it. Changes are saved by the caller (the unit of work).
 /// </summary>
-internal sealed class BookingPayments(
+internal sealed partial class BookingPayments(
     IDbContext context,
     IPayoutRepository payoutRepository,
     BookingPricing bookingPricing,
-    IDateTimeProvider dateTimeProvider)
+    IDateTimeProvider dateTimeProvider,
+    ILogger<BookingPayments> logger)
 {
     /// <summary>
     /// Records the payment, confirms the booking and schedules the host payout. Bookings that are already confirmed
@@ -60,6 +62,33 @@ internal sealed class BookingPayments(
     }
 
     /// <summary>
+    /// Applies a payment reported by the payment provider. A payment that cannot be applied (the booking was cancelled
+    /// or already paid, or its price changed after the checkout started) is refunded in full. Repeated reports of the
+    /// same payment are ignored.
+    /// </summary>
+    public async Task<Result> ReceivePaymentAsync(
+        Booking booking,
+        ReceivedPayment payment,
+        CancellationToken cancellationToken)
+    {
+        if (booking.PaymentIntentId == payment.PaymentIntentId)
+        {
+            return Result.Success();
+        }
+
+        if (booking.Status == BookingStatus.Reserved &&
+            payment.Covers(booking.TotalPrice.Amount, booking.TotalPrice.Currency.Code))
+        {
+            return await ConfirmPaymentAsync(booking, payment.PaymentIntentId, payment.Amount, cancellationToken);
+        }
+
+        LogPaymentReturned(logger, payment.PaymentIntentId, booking.Id, booking.Status);
+        booking.ReturnPayment(payment.PaymentIntentId, payment.Amount, payment.Currency, dateTimeProvider.UtcNow);
+
+        return Result.Success();
+    }
+
+    /// <summary>
     /// Adjusts the payout of a cancelled booking: the host keeps the non-refunded part of the stay minus the host fee,
     /// or the payout is cancelled when nothing is left.
     /// </summary>
@@ -69,4 +98,9 @@ internal sealed class BookingPayments(
 
         payout?.AdjustForCancellation(booking.CancelledByHost ? 0 : quote.RetainedStayAmount);
     }
+
+    [LoggerMessage(
+        Level = LogLevel.Warning,
+        Message = "Returning payment {PaymentIntentId}: it cannot be applied to booking {BookingId} ({Status})")]
+    private static partial void LogPaymentReturned(ILogger logger, string paymentIntentId, Guid bookingId, BookingStatus status);
 }

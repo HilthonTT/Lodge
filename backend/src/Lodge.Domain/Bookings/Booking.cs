@@ -418,6 +418,36 @@ public sealed class Booking : Entity, IAuditableEntity
     }
 
     /// <summary>
+    /// Sends back a payment that cannot be applied. When the booking was closed before it was paid, the payment and its
+    /// refund are recorded on the booking, so the guest can follow them; otherwise only the refund is requested.
+    /// </summary>
+    /// <param name="paymentIntentId">The provider's payment id.</param>
+    /// <param name="amountPaid">The amount paid.</param>
+    /// <param name="currency">The currency of the payment.</param>
+    /// <param name="utcNow">The current time.</param>
+    public void ReturnPayment(string paymentIntentId, decimal amountPaid, string currency, DateTime utcNow)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(paymentIntentId);
+
+        bool closed = Status is BookingStatus.Cancelled or BookingStatus.Rejected or BookingStatus.Expired;
+
+        if (!closed || PaymentIntentId is not null || RefundStatus != RefundStatus.None ||
+            !string.Equals(currency, TotalPrice.Currency.Code, StringComparison.OrdinalIgnoreCase))
+        {
+            RaiseDomainEvent(new UnappliedPaymentReceivedDomainEvent(Id, paymentIntentId, amountPaid, currency));
+            return;
+        }
+
+        PaymentIntentId = paymentIntentId;
+        AmountPaid = amountPaid;
+        PaidOnUtc = utcNow;
+        RefundAmount = amountPaid;
+        RefundStatus = RefundStatus.Pending;
+
+        RaiseDomainEvent(new BookingRefundRequestedDomainEvent(Id));
+    }
+
+    /// <summary>
     /// Records the success of a pending refund. Does nothing when no refund is pending.
     /// </summary>
     public void MarkRefundSucceeded(string refundId, DateTime utcNow)

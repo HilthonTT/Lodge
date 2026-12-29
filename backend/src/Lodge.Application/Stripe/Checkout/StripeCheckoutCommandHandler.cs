@@ -9,7 +9,6 @@ using Lodge.Domain.Bookings;
 using Lodge.Domain.Core.Primitives;
 using Lodge.Domain.Users;
 using Microsoft.Extensions.Options;
-using Stripe.Checkout;
 
 namespace Lodge.Application.Stripe.Checkout;
 
@@ -22,9 +21,8 @@ internal sealed class StripeCheckoutCommandHandler(
     IUserRepository userRepository,
     IBookingRepository bookingRepository,
     IApartmentRepository apartmentRepository,
-    StripeClientProvider stripeClientProvider,
+    StripeCheckoutSessions checkoutSessions,
     IPaymentModeProvider paymentModeProvider,
-    IOptions<StripeOptions> stripeOptions,
     IOptions<AppOptions> appOptions) : ICommandHandler<StripeCheckoutCommand, CheckoutResponse>
 {
     internal const string UserIdMetadataKey = "userId";
@@ -39,7 +37,7 @@ internal sealed class StripeCheckoutCommandHandler(
 
         bool simulated = paymentModeProvider.Mode == PaymentMode.Simulated;
 
-        if (!simulated && !stripeClientProvider.IsConfigured)
+        if (!simulated && !checkoutSessions.IsConfigured)
         {
             return Result.Failure<CheckoutResponse>(StripeErrors.NotConfigured);
         }
@@ -80,45 +78,21 @@ internal sealed class StripeCheckoutCommandHandler(
             return Result.Failure<CheckoutResponse>(ApartmentErrors.NotFound(booking.ApartmentId));
         }
 
-        string returnUrl = stripeOptions.Value.ReturnUrl;
-
-        var sessionOptions = new SessionCreateOptions
-        {
-            Mode = "payment",
-            SuccessUrl = returnUrl,
-            CancelUrl = returnUrl,
-            BillingAddressCollection = "auto",
-            CustomerEmail = user.Email.Value,
-            ClientReferenceId = booking.Id.ToString(),
-            LineItems =
-            [
-                new SessionLineItemOptions
+        string url = await checkoutSessions.CreateAsync(
+            new CheckoutItem(
+                booking.Id,
+                user.Email.Value,
+                booking.TotalPrice.Amount,
+                booking.TotalPrice.Currency.Code,
+                apartment.Name.Value,
+                $"{booking.Duration.Start:yyyy-MM-dd} – {booking.Duration.End:yyyy-MM-dd}",
+                new Dictionary<string, string>
                 {
-                    Quantity = 1,
-                    PriceData = new SessionLineItemPriceDataOptions
-                    {
-                        Currency = booking.TotalPrice.Currency.Code.ToLowerInvariant(),
-                        // Stripe expects the amount in the smallest currency unit (cents for USD/EUR).
-                        UnitAmount = StripePaymentGateway.ToMinorUnits(booking.TotalPrice.Amount),
-                        ProductData = new SessionLineItemPriceDataProductDataOptions
-                        {
-                            Name = apartment.Name.Value,
-                            Description = $"{booking.Duration.Start:yyyy-MM-dd} – {booking.Duration.End:yyyy-MM-dd}",
-                        },
-                    },
-                },
-            ],
-            Metadata = new Dictionary<string, string>
-            {
-                [UserIdMetadataKey] = user.Id.ToString(),
-                [BookingIdMetadataKey] = booking.Id.ToString(),
-            },
-        };
+                    [UserIdMetadataKey] = user.Id.ToString(),
+                    [BookingIdMetadataKey] = booking.Id.ToString(),
+                }),
+            cancellationToken);
 
-        var sessionService = new SessionService(stripeClientProvider.Client);
-
-        Session session = await sessionService.CreateAsync(sessionOptions, cancellationToken: cancellationToken);
-
-        return new CheckoutResponse(session.Url);
+        return new CheckoutResponse(url);
     }
 }
