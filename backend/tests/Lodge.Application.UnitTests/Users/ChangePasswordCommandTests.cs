@@ -83,6 +83,10 @@ public class ChangePasswordCommandTests
 
     private sealed class HashEqualsChecker(string expectedHash) : IPasswordHashChecker
     {
+        public void SimulateCheck(string? providedPassword)
+        {
+        }
+
         public bool HashesMatch(string? passwordHash, string? providedPassword) => passwordHash == expectedHash;
     }
 }

@@ -116,6 +116,10 @@ public class AccountTests
 
     private sealed class AlwaysMatches : IPasswordHashChecker
     {
+        public void SimulateCheck(string? providedPassword)
+        {
+        }
+
         public bool HashesMatch(string? passwordHash, string? providedPassword) => true;
     }
 }

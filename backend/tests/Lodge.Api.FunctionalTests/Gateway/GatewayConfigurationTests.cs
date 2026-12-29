@@ -24,9 +24,9 @@ public sealed class GatewayConfigurationTests
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddRouting();
-        services.AddRateLimiter(options => options.AddPolicy(
-            "per-ip",
-            _ => RateLimitPartition.GetNoLimiter("test")));
+        services.AddRateLimiter(options => options
+            .AddPolicy("per-ip", _ => RateLimitPartition.GetNoLimiter("test"))
+            .AddPolicy("credentials", _ => RateLimitPartition.GetNoLimiter("test")));
         services.AddReverseProxy().LoadFromConfig(configuration.GetSection("ReverseProxy"));
 
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -48,6 +48,15 @@ public sealed class GatewayConfigurationTests
         hubs.Match.Path.Should().Be("/hubs/{**catch-all}");
         hubs.RateLimiterPolicy.Should().Be("Disable");
         hubs.Order.Should().BeLessThan(proxyConfig.Routes.Single(route => route.RouteId == "lodge-api").Order ?? 0);
+
+        proxyConfig.Routes.Where(route => route.RateLimiterPolicy == "credentials").Select(route => route.Match.Path)
+            .Should().BeEquivalentTo(
+                "/api/{version}/authentication/login/{**catch-all}",
+                "/api/{version}/authentication/register",
+                "/api/{version}/authentication/forgot-password",
+                "/api/{version}/authentication/reset-password",
+                "/api/{version}/authentication/verify-email",
+                "/api/{version}/authentication/resend-verification");
 
         ClusterConfig hubCluster = proxyConfig.Clusters.Single(cluster => cluster.ClusterId == hubs.ClusterId);
         hubCluster.SessionAffinity!.Enabled.Should().BeTrue();

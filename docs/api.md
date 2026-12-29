@@ -147,7 +147,7 @@ Some domain rules return a single validation error directly, with `title` set to
 | Request binding failure | 400 (or the framework's status code, e.g. 413), with the title `Request.InvalidBody` for a missing or malformed JSON/form body and `Request.InvalidParameter` for a missing or wrongly typed route, query or header value (e.g. `/apartments/search?guestCount=abc`). `detail` names the parameter. |
 
 * A missing or invalid JWT returns `401` with a generic problem body (`"title": "Unauthorized"`). Role failures return `403` the same way (`"title": "Forbidden"`).
-* The gateway returns `429` (empty body) when an IP exceeds its rate limit (600 requests per minute by default). The SignalR hub is exempt.
+* The gateway returns `429` (empty body) when an IP exceeds its rate limit (600 requests per minute by default, 20 for sign-in, registration, password reset and e-mail verification). The SignalR hub is exempt.
 * Any write can return `409 Request.ConcurrentUpdate` when another request changed the same data at the same moment. Reload and try again.
 
 The tables below list the important error codes for each section. The OpenAPI document and the `*Errors.cs` / `ValidationErrors.cs` files have the full catalogue.
@@ -849,7 +849,7 @@ Errors: `403 User.InvalidPermissions`, `404 Blob.NotFound`; validation `UploadFi
 
 | Route | Description |
 | --- | --- |
-| `GET /health` | Detailed JSON health report: PostgreSQL, Redis, blob storage, RabbitMQ, Hangfire. |
+| `GET /health` | Checks PostgreSQL, Redis, blob storage, RabbitMQ and Hangfire. A detailed JSON report in Development; elsewhere only the overall status (`Healthy`, `Degraded` or `Unhealthy`), because the gateway makes it public. |
 | `GET /health/live` | Liveness probe; runs no checks. |
 | `GET /gateway/health` | The gateway's own probe, only available on port 8000. `/health` on the gateway is proxied to the API. |
 

@@ -21,8 +21,9 @@ flowchart LR
     Api -->|Serilog| Seq["Seq"]
 ```
 
-* The gateway has two routes:
+* The gateway has these routes:
   * `lodge-hubs` matches `/hubs/**`. WebSockets are proxied as-is, the route is exempt from rate limiting, and the `.Lodge.Hubs.Affinity` cookie keeps negotiate and connect requests on the same API instance.
+  * `lodge-credentials-*` match the sign-in, registration, password reset and e-mail verification endpoints and apply a stricter per-IP limit.
   * `lodge-api` matches everything else and applies the per-IP fixed-window limit.
 * CORS is handled only by the API; the gateway forwards preflight requests unchanged.
 * SignalR uses Redis as a backplane, so events published by one API instance reach connections on any other.
@@ -368,7 +369,7 @@ stateDiagram-v2
   * Unlisted apartments and experiences are visible only to their owner.
 * **Stripe webhooks** are verified with the `Stripe-Signature` header before anything is processed, against `Stripe:WebhookSecret` and then the optional `Stripe:ConnectWebhookSecret`. Payment handling is idempotent, because Stripe retries deliveries.
 * **SignalR.** The hub requires authentication. The `access_token` query string is only honored under `/hubs`; everywhere else the `Authorization` header is required.
-* **Rate limiting.** The gateway allows 600 requests per minute per IP by default (`RateLimiting:PermitLimitPerMinute`). The hub route is exempt.
+* **Rate limiting.** The gateway allows 600 requests per minute per IP by default (`RateLimiting:PermitLimitPerMinute`), and 20 for sign-in, registration, password reset and e-mail verification (`RateLimiting:CredentialsPermitLimitPerMinute`). The hub route is exempt.
 
 ## Frontend
 

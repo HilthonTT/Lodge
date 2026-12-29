@@ -23,7 +23,9 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.Extensions.Caching.StackExchangeRedis;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using StackExchange.Redis;
 
 namespace Lodge.Infrastructure;
 
@@ -73,6 +75,9 @@ public static class DependencyInjection
         services.AddOptions<JwtOptions>()
             .BindConfiguration(JwtOptions.SectionName)
             .ValidateDataAnnotations()
+            .Validate<IHostEnvironment>(
+                (options, environment) => environment.IsDevelopment() || !options.UsesDevelopmentKey,
+                "Jwt:SecurityKey is the public development key. Configure a secret key of your own.")
             .ValidateOnStart();
 
         services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
@@ -110,15 +115,26 @@ public static class DependencyInjection
 
     private static IServiceCollection AddCachingInternal(this IServiceCollection services)
     {
+        // One connection for the cache and the attempt counters. It keeps reconnecting in the background, so the API
+        // can start before Redis does.
+        services.AddSingleton<IConnectionMultiplexer>(sp =>
+        {
+            var configuration = ConfigurationOptions.Parse(GetRequiredConnectionString(sp, CacheConnectionStringName));
+            configuration.AbortOnConnectFail = false;
+
+            return ConnectionMultiplexer.Connect(configuration);
+        });
+
         services.AddStackExchangeRedisCache(_ => { });
         services.AddOptions<RedisCacheOptions>()
             .Configure<IServiceProvider>((options, sp) =>
             {
-                options.Configuration = GetRequiredConnectionString(sp, CacheConnectionStringName);
+                options.ConnectionMultiplexerFactory = () => Task.FromResult(sp.GetRequiredService<IConnectionMultiplexer>());
                 options.InstanceName = "lodge:";
             });
 
         services.AddSingleton<ICacheService, CacheService>();
+        services.AddSingleton<IAttemptCounter, RedisAttemptCounter>();
 
         return services;
     }

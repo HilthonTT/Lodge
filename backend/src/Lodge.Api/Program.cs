@@ -29,6 +29,7 @@ WebApplication app = builder.Build();
 
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseSecurityHeaders();
 
 // Static assets (apartment images) are served before request logging to keep the logs readable.
 app.UseApartmentImages();

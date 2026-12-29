@@ -41,14 +41,30 @@ internal static class ApplicationBuilderExtensions
     }
 
     /// <summary>
-    /// <c>/health</c> checks every dependency (detailed JSON); <c>/health/live</c> only checks that the process answers.
+    /// Tells browsers never to guess a content type (uploaded files are served from this origin).
+    /// </summary>
+    public static IApplicationBuilder UseSecurityHeaders(this IApplicationBuilder app) =>
+        app.Use((context, next) =>
+        {
+            context.Response.Headers.XContentTypeOptions = "nosniff";
+
+            return next(context);
+        });
+
+    /// <summary>
+    /// <c>/health</c> checks every dependency. The details (names, errors) are only shown in Development, because the
+    /// gateway makes this endpoint public; elsewhere it answers with the overall status. <c>/health/live</c> only checks that the process answers.
     /// </summary>
     public static WebApplication MapLodgeHealthChecks(this WebApplication app)
     {
-        app.MapHealthChecks("/health", new HealthCheckOptions
+        var healthOptions = new HealthCheckOptions();
+
+        if (app.Environment.IsDevelopment())
         {
-            ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse,
-        });
+            healthOptions.ResponseWriter = UIResponseWriter.WriteHealthCheckUIResponse;
+        }
+
+        app.MapHealthChecks("/health", healthOptions);
 
         app.MapHealthChecks("/health/live", new HealthCheckOptions
         {

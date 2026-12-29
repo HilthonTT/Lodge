@@ -51,7 +51,9 @@ internal sealed class ExternalLogin : IEndpoint
                 HttpOnly = true,
                 // Lax: the cookie must be sent on the top-level redirect back from the provider.
                 SameSite = SameSiteMode.Lax,
-                Secure = httpContext.Request.IsHttps,
+                // Behind a proxy that terminates TLS the request itself is plain HTTP, so the public URL decides.
+                Secure = httpContext.Request.IsHttps ||
+                         appOptions.Value.ApiPublicBaseUrl.StartsWith("https://", StringComparison.OrdinalIgnoreCase),
                 Path = CookiePath(httpContext),
                 MaxAge = TimeSpan.FromMinutes(10),
                 IsEssential = true,

@@ -68,6 +68,16 @@ public class LoginCommandTests
         Result<LoginResponse> result = await _handler.Handle(new LoginCommand(user.Email.Value, Password), default);
 
         result.Error.Should().Be(AuthenticationErrors.InvalidEmailOrPassword);
+        _passwordHashChecker.Received(1).SimulateCheck(Password);
+    }
+
+    [Fact]
+    public async Task Handle_Should_DoTheWorkOfAPasswordCheck_ForUnknownAccounts()
+    {
+        Result<LoginResponse> result = await _handler.Handle(new LoginCommand("nobody@lodge.dev", Password), default);
+
+        result.Error.Should().Be(AuthenticationErrors.InvalidEmailOrPassword);
+        _passwordHashChecker.Received(1).SimulateCheck(Password);
     }
 
     private static User CreateUser(string email) => User.Create(

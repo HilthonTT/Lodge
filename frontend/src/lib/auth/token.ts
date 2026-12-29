@@ -89,10 +89,19 @@ export function isAdminSession(session: Session | null | undefined): boolean {
   return session?.role === "Admin";
 }
 
-/** Only allow same-origin relative redirects ("/bookings"), never "//evil.com". */
+/**
+ * Only allow same-origin relative redirects ("/bookings"), never "//evil.com". Resolved with the URL parser, because
+ * browsers strip tabs and newlines and read "\\" as "/": "/\t/evil.com" would otherwise leave the site.
+ */
 export function safeRedirectPath(value: string | null | undefined, fallback = "/"): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) {
+  if (!value?.startsWith("/")) return fallback;
+  try {
+    const base = "http://localhost";
+    const url = new URL(value, base);
+    // "/.//evil.com" is normalized to the path "//evil.com", which would be read as another host the next time.
+    if (url.pathname.startsWith("//")) return fallback;
+    return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : fallback;
+  } catch {
     return fallback;
   }
-  return value;
 }

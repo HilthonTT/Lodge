@@ -14,6 +14,24 @@ public class TwoFactorTests(FunctionalTestWebAppFactory factory) : BaseFunctiona
     private readonly long _step = TotpProvider.GetTimeStep(DateTime.UtcNow);
 
     [Fact]
+    public async Task ParallelGuesses_Should_NotGetPastTheAttemptLimit()
+    {
+        (HttpClient client, Guid userId, string email) = await RegisterAsync();
+        TwoFactorSetupResponse setup = await SetupAsync(client, userId);
+        await EnableAsync(client, userId, setup.Secret);
+        LoginResponse challenge = await LoginAsync(email);
+
+        HttpResponseMessage[] responses = await Task.WhenAll(Enumerable.Range(0, 20).Select(_ =>
+            LoginTwoFactorAsync(new LoginTwoFactorRequest(challenge.TwoFactorToken!, WrongCode(setup.Secret), null))));
+
+        string?[] errors = await Task.WhenAll(responses.Select(async response =>
+            (await response.GetProblemDetailsAsync()).Title));
+
+        errors.Count(error => error == "Authentication.InvalidTwoFactorCode").Should().Be(5, "only five guesses are checked");
+        errors.Count(error => error == "Authentication.InvalidTwoFactorToken").Should().Be(15);
+    }
+
+    [Fact]
     public async Task Enable_Should_RequireAValidCode_AndLoginShouldThenRequireASecondFactor()
     {
         (HttpClient client, Guid userId, string email) = await RegisterAsync();

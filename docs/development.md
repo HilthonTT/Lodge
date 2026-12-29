@@ -102,12 +102,12 @@ Settings are bound to options classes and validated on startup, so a missing or 
 | Section | Keys | Notes |
 | --- | --- | --- |
 | `ConnectionStrings` | `Database`, `Cache`, `BlobStorage` | PostgreSQL, Redis (also the SignalR backplane) and Azure Blob Storage (Azurite locally). |
-| `Jwt` | `Issuer`, `Audience`, `SecurityKey`, `TokenExpirationInMinutes` | `SecurityKey` must be ≥ 32 characters. **Override it outside local development.** |
+| `Jwt` | `Issuer`, `Audience`, `SecurityKey`, `TokenExpirationInMinutes` | `SecurityKey` must be ≥ 32 characters. The key in this repository is only accepted in the Development environment; elsewhere the API refuses to start with it. |
 | `Sessions` | `RefreshTokenLifetimeInDays` | 30 by default (1–365). A refresh token stays valid this many days after it was last used. |
 | `App` | `FrontendBaseUrl`, `ApiPublicBaseUrl` | Browser-facing URLs. E-mail links (`/verify-email`, `/reset-password`, `/messages/…`), the social-login result (`/auth/callback`), the simulated checkout and the payout onboarding return URLs use `FrontendBaseUrl` (`http://localhost:3000`). OAuth redirect URIs and avatar URLs use `ApiPublicBaseUrl` (the gateway, `http://localhost:8000`). |
 | `Authentication:External` | `Google:ClientId`, `Google:ClientSecret`, `GitHub:ClientId`, `GitHub:ClientSecret` | A provider is enabled when both values are set. See [Social login](#social-login-google-and-github). |
 | `MessageBroker` | `HostName`, `Port`, `UserName`, `Password`, `QueueName`, `MaxDeliveryAttempts`, `RetryDelaySeconds` | RabbitMQ. A failing message is handled up to 10 times, 60 s apart, and then moved to `<QueueName>.dead-letter`. |
-| `Mail` | `SmtpServer`, `SmtpPort`, `SmtpUserName`, `SmtpPassword`, `SenderEmail`, `SenderDisplayName` | If no SMTP server is set, e-mails are logged instead of sent. |
+| `Mail` | `SmtpServer`, `SmtpPort`, `SmtpUserName`, `SmtpPassword`, `SenderEmail`, `SenderDisplayName` | If no SMTP server is set, e-mails are logged instead of sent. With a password, TLS is required (port 465: from the start; otherwise STARTTLS). |
 | `Payments` | `Mode`, `GuestServiceFeePercent`, `HostServiceFeePercent`, `TaxRates:<Country>`, `DefaultTaxRatePercent` | `Mode` is `Stripe`, `Simulated` or empty (see [Payments](#payments)). Fees default to 12 and 3 %. Tax rates by listing country default to Netherlands 12.5, France 5, United States 10, Portugal 4, Finland 10, New Zealand 0 and United Kingdom 0; other countries use `DefaultTaxRatePercent` (0). |
 | `Currencies` | `Base`, `Rates:<Code>`, `UpdatedOnUtc` | Static display rates for `GET /currencies` and the USD price filter. The base is `USD`; the default rates are EUR 0.92, GBP 0.79, JPY 151.5, CHF 0.88, CAD 1.39 and AUD 1.53. |
 | `Stripe` | `SecretKey`, `WebhookSecret`, `ConnectWebhookSecret`, `ReturnUrl` | Optional; see [Payments](#payments). `ConnectWebhookSecret` is the signing secret of a separate Connect webhook endpoint. `ReturnUrl` (`http://localhost:3000/bookings`) is where Stripe Checkout returns. |
@@ -118,7 +118,9 @@ Settings are bound to options classes and validated on startup, so a missing or 
 | `Database` | `ApplyMigrationsOnStartup`, `SeedDemoData` | Both on in Development. |
 | `BackgroundJobs:*` | see [Background jobs](#background-jobs) | Hangfire cron expressions in UTC, plus a few job settings. |
 
-The gateway has its own settings in `backend/src/Lodge.Gateway/appsettings.json`: `RateLimiting:PermitLimitPerMinute` (600) and the `ReverseProxy` routes and clusters.
+The gateway has its own settings in `backend/src/Lodge.Gateway/appsettings.json`: `RateLimiting:PermitLimitPerMinute` (600), `RateLimiting:CredentialsPermitLimitPerMinute` (20) and the `ReverseProxy` routes and clusters.
+
+> **Behind a load balancer or TLS proxy**, list it in the gateway's `ForwardedHeaders:KnownProxies` (IP addresses) or `ForwardedHeaders:KnownNetworks` (CIDR ranges). Otherwise all visitors share one rate limit, because they all appear to come from the proxy's address.
 
 In Docker Compose, settings are passed as environment variables (e.g. `Jwt__SecurityKey`). A `.env` file next to `docker-compose.yml` can set:
 
