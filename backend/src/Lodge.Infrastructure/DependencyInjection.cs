@@ -131,6 +131,7 @@ public static class DependencyInjection
             .ValidateOnStart();
 
         services.AddSingleton<RabbitMqConnectionProvider>();
+        services.AddSingleton<FailedMessageRouter>();
         services.AddSingleton<IIntegrationEventPublisher, IntegrationEventPublisher>();
 
         return services;

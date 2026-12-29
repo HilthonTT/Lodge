@@ -118,5 +118,8 @@ internal sealed class BookingConfiguration : IEntityTypeConfiguration<Booking>
         builder.HasOne<User>()
             .WithMany()
             .HasForeignKey(booking => booking.UserId);
+
+        // Optimistic concurrency (PostgreSQL xmin): e.g. a payment and a cancellation at the same moment cannot overwrite each other.
+        builder.Property<uint>("Version").IsRowVersion();
     }
 }

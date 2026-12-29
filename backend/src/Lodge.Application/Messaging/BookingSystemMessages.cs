@@ -17,7 +17,6 @@ internal sealed class PostSystemMessageOnBookingEventDomainEventHandler(
     IBookingRepository bookingRepository,
     ConversationService conversationService,
     IUnitOfWork unitOfWork,
-    IRealtimeOutbox realtimeOutbox,
     IDateTimeProvider dateTimeProvider) :
     IDomainEventHandler<BookingAcceptedDomainEvent>,
     IDomainEventHandler<BookingRejectedDomainEvent>,
@@ -67,7 +66,7 @@ internal sealed class PostSystemMessageOnBookingEventDomainEventHandler(
             return;
         }
 
+        // The outbox processor commits and then pushes the realtime events.
         await unitOfWork.SaveChangesAsync(cancellationToken);
-        await realtimeOutbox.FlushAsync(cancellationToken);
     }
 }

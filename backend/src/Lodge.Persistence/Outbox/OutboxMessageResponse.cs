@@ -1,10 +1,9 @@
-﻿namespace Lodge.Persistence.Outbox;
+namespace Lodge.Persistence.Outbox;
 
 /// <summary>
-/// Represents the outbox message response.
-/// This response is the simplified version of <see cref="OutboxMessage"/> record.
-/// It it used only in the <see cref="ProcessOutboxMessagesJob"/> class for processing purposes.
+/// The columns of an <see cref="OutboxMessage"/> that <see cref="ProcessOutboxMessagesJob"/> needs.
 /// </summary>
 /// <param name="Id">The outbox message id.</param>
 /// <param name="Content">The outbox message content.</param>
-internal sealed record OutboxMessageResponse(Guid Id, string Content);
+/// <param name="Attempts">The number of failed attempts so far.</param>
+internal sealed record OutboxMessageResponse(Guid Id, string Content, int Attempts);

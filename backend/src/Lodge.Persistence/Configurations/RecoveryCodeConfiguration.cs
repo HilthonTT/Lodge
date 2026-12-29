@@ -19,6 +19,9 @@ internal sealed class RecoveryCodeConfiguration : IEntityTypeConfiguration<Recov
             .HasMaxLength(64)
             .IsRequired();
 
+        // Checked on update, so two simultaneous logins cannot both use the same code.
+        builder.Property(code => code.UsedOnUtc).IsConcurrencyToken();
+
         builder.HasIndex(code => code.UserId);
 
         builder.Ignore(code => code.IsUsed);

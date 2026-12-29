@@ -106,7 +106,7 @@ Settings are bound to options classes and validated on startup, so a missing or 
 | `Sessions` | `RefreshTokenLifetimeInDays` | 30 by default (1–365). A refresh token stays valid this many days after it was last used. |
 | `App` | `FrontendBaseUrl`, `ApiPublicBaseUrl` | Browser-facing URLs. E-mail links (`/verify-email`, `/reset-password`, `/messages/…`), the social-login result (`/auth/callback`), the simulated checkout and the payout onboarding return URLs use `FrontendBaseUrl` (`http://localhost:3000`). OAuth redirect URIs and avatar URLs use `ApiPublicBaseUrl` (the gateway, `http://localhost:8000`). |
 | `Authentication:External` | `Google:ClientId`, `Google:ClientSecret`, `GitHub:ClientId`, `GitHub:ClientSecret` | A provider is enabled when both values are set. See [Social login](#social-login-google-and-github). |
-| `MessageBroker` | `HostName`, `Port`, `UserName`, `Password`, `QueueName` | RabbitMQ |
+| `MessageBroker` | `HostName`, `Port`, `UserName`, `Password`, `QueueName`, `MaxDeliveryAttempts`, `RetryDelaySeconds` | RabbitMQ. A failing message is handled up to 10 times, 60 s apart, and then moved to `<QueueName>.dead-letter`. |
 | `Mail` | `SmtpServer`, `SmtpPort`, `SmtpUserName`, `SmtpPassword`, `SenderEmail`, `SenderDisplayName` | If no SMTP server is set, e-mails are logged instead of sent. |
 | `Payments` | `Mode`, `GuestServiceFeePercent`, `HostServiceFeePercent`, `TaxRates:<Country>`, `DefaultTaxRatePercent` | `Mode` is `Stripe`, `Simulated` or empty (see [Payments](#payments)). Fees default to 12 and 3 %. Tax rates by listing country default to Netherlands 12.5, France 5, United States 10, Portugal 4, Finland 10, New Zealand 0 and United Kingdom 0; other countries use `DefaultTaxRatePercent` (0). |
 | `Currencies` | `Base`, `Rates:<Code>`, `UpdatedOnUtc` | Static display rates for `GET /currencies` and the USD price filter. The base is `USD`; the default rates are EUR 0.92, GBP 0.79, JPY 151.5, CHF 0.88, CAD 1.39 and AUD 1.53. |
@@ -145,7 +145,7 @@ Hangfire stores its jobs in PostgreSQL. The dashboard is at <http://localhost:50
 
 | Job id | What it does | Config key | Default schedule (UTC) |
 | --- | --- | --- | --- |
-| `outbox-processor` | Dispatches domain events from `outbox_messages` (also `BatchSize`, 20). | `BackgroundJobs:Outbox:Schedule` | `0/10 * * * * *` (every 10 s, 6-field cron) |
+| `outbox-processor` | Dispatches domain events from `outbox_messages` (also `BatchSize`, 20, and `MaxAttempts`, 15). | `BackgroundJobs:Outbox:Schedule` | `0/10 * * * * *` (every 10 s, 6-field cron) |
 | `expire-booking-requests` | Moves unanswered requests (status 6) to 7 Expired, after `ExpiryHours` (24) or once the check-in date has passed. | `BackgroundJobs:ExpireBookingRequests:Schedule` | `*/15 * * * *` |
 | `complete-finished-bookings` | Completes confirmed stays whose end date has passed. | `BackgroundJobs:CompleteBookings:Schedule` | `0 3 * * *` |
 | `complete-past-experience-sessions` | Completes confirmed experience bookings whose session has ended. | `BackgroundJobs:Experiences:CompleteSchedule` | `15 3 * * *` |

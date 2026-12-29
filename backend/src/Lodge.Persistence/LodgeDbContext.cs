@@ -14,6 +14,7 @@ using Lodge.Persistence.Idempotency;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Npgsql;
 
 namespace Lodge.Persistence;
 
@@ -78,6 +79,12 @@ public sealed class LodgeDbContext(DbContextOptions<LodgeDbContext> options)
         catch (DbUpdateConcurrencyException exception)
         {
             throw new ConcurrencyException("A concurrency conflict occurred while saving changes.", exception);
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // Handlers check for duplicates first, so this is a simultaneous request that got there earlier.
+            throw new ConcurrencyException("A simultaneous request already saved the same data.", exception);
         }
     }
 

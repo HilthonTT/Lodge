@@ -148,6 +148,7 @@ Some domain rules return a single validation error directly, with `title` set to
 
 * A missing or invalid JWT returns `401` with a generic problem body (`"title": "Unauthorized"`). Role failures return `403` the same way (`"title": "Forbidden"`).
 * The gateway returns `429` (empty body) when an IP exceeds its rate limit (600 requests per minute by default). The SignalR hub is exempt.
+* Any write can return `409 Request.ConcurrentUpdate` when another request changed the same data at the same moment. Reload and try again.
 
 The tables below list the important error codes for each section. The OpenAPI document and the `*Errors.cs` / `ValidationErrors.cs` files have the full catalogue.
 

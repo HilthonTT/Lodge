@@ -82,19 +82,21 @@ sequenceDiagram
     participant MQ as RabbitMQ
     participant C as Consumer (BackgroundTasks)
     H->>DB: SaveChanges (aggregate + outbox_messages, same transaction)
-    J->>DB: lock a batch (FOR UPDATE SKIP LOCKED)
-    J->>D: publish each domain event (MediatR)
+    J->>DB: lock the next message (FOR UPDATE SKIP LOCKED)
+    J->>D: publish the domain event (MediatR)
     D->>DB: e.g. post a booking system message, schedule work
-    D->>MQ: publish integration events
-    J->>DB: mark processed (or store the error on the row)
+    D->>MQ: publish integration events (publisher confirms)
+    J->>DB: mark processed and commit, or roll back and schedule a retry
     MQ->>C: deliver (durable queue, manual ack)
     C->>C: e-mails · notifications · refunds
 ```
 
 * An interceptor collects domain events and writes them to `outbox_messages` in the same transaction as the aggregate, so no event is lost.
 * Hangfire processes the outbox on the schedule in `BackgroundJobs:Outbox:Schedule` (every 10 s), up to `BatchSize` (20) messages per run. Rows are locked with `SKIP LOCKED`, so several API instances can run the job concurrently.
-* A failing message doesn't stop the batch; its error is stored on the row.
-* The consumer deserializes only an allow-list of known integration event types. A message that fails is requeued once and then rejected. Handlers are idempotent: notifications are deduplicated per source event, and refunds and transfers use Stripe idempotency keys.
+* Each message has its own transaction, which covers the handlers' database changes and marking it as processed. A failing message is rolled back and doesn't stop the others; its error is stored on the row and it is retried with a delay that doubles from 10 s up to an hour. After `BackgroundJobs:Outbox:MaxAttempts` (15, about seven hours) it is given up on: `processed_on_utc` and `error` are both set, and a critical log entry is written.
+* The consumer deserializes only an allow-list of known integration event types. A message that fails waits in the `<queue>.retry` queue for `MessageBroker:RetryDelaySeconds` (60) and is then delivered again. After `MessageBroker:MaxDeliveryAttempts` (10), or when it can't be read, it moves to the `<queue>.dead-letter` queue with a critical log entry. Move it back to the main queue (e.g. with the RabbitMQ management UI) to replay it. The consumer reconnects when the connection is lost.
+* Publishing and consuming are at-least-once. Handlers are idempotent: notifications are deduplicated per source event, and refunds and transfers use Stripe idempotency keys. An e-mail can be repeated when a later step of the same event fails.
+* Bookings, payouts, sessions and listings carry an optimistic concurrency token (PostgreSQL `xmin`). A request that loses a race answers `409 Request.ConcurrentUpdate`.
 
 ## Booking lifecycle
 

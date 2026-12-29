@@ -1,3 +1,4 @@
+using Lodge.Application.Core.Exceptions;
 using Lodge.Domain.Core.Primitives;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
@@ -9,7 +10,8 @@ namespace Lodge.Presentation.Infrastructure;
 /// <summary>
 /// Turns unhandled exceptions into problem details responses (without leaking exception details). Binding failures
 /// (<see cref="BadHttpRequestException"/>: malformed JSON, a missing or wrongly typed route, query or header value)
-/// keep their status code (usually 400) and get a stable code (<see cref="RequestErrors"/>); everything else is a 500.
+/// keep their status code (usually 400) and get a stable code (<see cref="RequestErrors"/>); a lost race against another
+/// update (<see cref="ConcurrencyException"/>) is a 409; everything else is a 500.
 /// </summary>
 internal sealed partial class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService,
@@ -23,6 +25,18 @@ internal sealed partial class GlobalExceptionHandler(
         if (exception is BadHttpRequestException badRequest)
         {
             return WriteBadRequestAsync(httpContext, badRequest);
+        }
+
+        if (exception is ConcurrencyException)
+        {
+            LogConcurrentUpdate(logger, exception);
+
+            return WriteAsync(
+                httpContext,
+                StatusCodes.Status409Conflict,
+                "https://tools.ietf.org/html/rfc9110#section-15.5.10",
+                RequestErrors.ConcurrentUpdate.Code,
+                RequestErrors.ConcurrentUpdate.Description);
         }
 
         LogUnhandledException(logger, exception);
@@ -50,6 +64,17 @@ internal sealed partial class GlobalExceptionHandler(
 
         LogBadRequest(logger, error.Code, exception.Message);
 
+        return WriteAsync(
+            httpContext,
+            statusCode,
+            "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+            error.Code,
+            // The framework's message names the parameter and the rejected value; it holds no server internals.
+            exception.Message);
+    }
+
+    private ValueTask<bool> WriteAsync(HttpContext httpContext, int statusCode, string type, string title, string detail)
+    {
         httpContext.Response.StatusCode = statusCode;
 
         return problemDetailsService.TryWriteAsync(new ProblemDetailsContext
@@ -58,13 +83,15 @@ internal sealed partial class GlobalExceptionHandler(
             ProblemDetails = new ProblemDetails
             {
                 Status = statusCode,
-                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.1",
-                Title = error.Code,
-                // The framework's message names the parameter and the rejected value; it holds no server internals.
-                Detail = exception.Message,
+                Type = type,
+                Title = title,
+                Detail = detail,
             },
         });
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Rejected a request that lost against a concurrent update")]
+    private static partial void LogConcurrentUpdate(ILogger logger, Exception exception);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Unhandled exception occurred")]
     private static partial void LogUnhandledException(ILogger logger, Exception exception);

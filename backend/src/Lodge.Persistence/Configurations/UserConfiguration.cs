@@ -61,7 +61,8 @@ internal sealed class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(user => user.TwoFactorEnabledOnUtc);
 
-        builder.Property(user => user.TwoFactorLastUsedStep);
+        // Checked on update, so two simultaneous logins cannot both use the same code.
+        builder.Property(user => user.TwoFactorLastUsedStep).IsConcurrencyToken();
 
         builder.Property(user => user.Role)
             .HasConversion<string>()

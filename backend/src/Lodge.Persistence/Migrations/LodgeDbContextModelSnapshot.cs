@@ -17,7 +17,7 @@ partial class LodgeDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261209191725_AccountLifecycle";
+    public override string LastMigrationId => "20261229153317_ReliableOutboxAndConcurrencyTokens";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -322,6 +322,12 @@ partial class LodgeDbContextModelSnapshot : ModelSnapshot
                 b.Property<Guid>("UserId")
                     .HasColumnType("uuid")
                     .HasColumnName("user_id");
+
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
 
                 b.HasKey("Id")
                     .HasName("pk_bookings");
@@ -965,6 +971,12 @@ partial class LodgeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(255)")
                     .HasColumnName("transfer_id");
 
+                b.Property<uint>("Version")
+                    .IsConcurrencyToken()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("xid")
+                    .HasColumnName("xmin");
+
                 b.HasKey("Id")
                     .HasName("pk_payouts");
 
@@ -1273,6 +1285,7 @@ partial class LodgeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("code_hash");
 
                 b.Property<DateTime?>("UsedOnUtc")
+                    .IsConcurrencyToken()
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("used_on_utc");
 
@@ -1342,6 +1355,7 @@ partial class LodgeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnName("two_factor_enabled_on_utc");
 
                 b.Property<long?>("TwoFactorLastUsedStep")
+                    .IsConcurrencyToken()
                     .HasColumnType("bigint")
                     .HasColumnName("two_factor_last_used_step");
 
@@ -1541,6 +1555,10 @@ partial class LodgeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("uuid")
                     .HasColumnName("id");
 
+                b.Property<int>("Attempts")
+                    .HasColumnType("integer")
+                    .HasColumnName("attempts");
+
                 b.Property<string>("Content")
                     .IsRequired()
                     .HasColumnType("jsonb")
@@ -1559,12 +1577,20 @@ partial class LodgeDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("text")
                     .HasColumnName("name");
 
+                b.Property<DateTime?>("NextAttemptOnUtc")
+                    .HasColumnType("timestamp with time zone")
+                    .HasColumnName("next_attempt_on_utc");
+
                 b.Property<DateTime?>("ProcessedOnUtc")
                     .HasColumnType("timestamp with time zone")
                     .HasColumnName("processed_on_utc");
 
                 b.HasKey("Id")
                     .HasName("pk_outbox_messages");
+
+                b.HasIndex("CreatedOnUtc")
+                    .HasDatabaseName("ix_outbox_messages_pending")
+                    .HasFilter("processed_on_utc IS NULL");
 
                 b.ToTable("outbox_messages");
             });
